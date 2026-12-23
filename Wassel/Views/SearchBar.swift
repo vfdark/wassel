@@ -13,8 +13,9 @@ struct SearchBar: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 38)
-        .background(Theme.blue, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.maroon.opacity(0.5)))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.black.opacity(0.1)))
+        .shadow(color: .black.opacity(0.05), radius: 4, y: 2)
         .padding(.horizontal, 20)
     }
 }

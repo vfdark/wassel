@@ -6,7 +6,7 @@ struct CategoriesView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 31) {
             Header(title: "كل التصنيفات")
             SearchBar(prompt: "ابحث عن التصنيف", text: $vm.searchText)
             ScrollView {
@@ -23,7 +23,7 @@ struct CategoriesView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 32)
+                .padding(.horizontal, 35)
                 .padding(.vertical, 8)
             }
         }

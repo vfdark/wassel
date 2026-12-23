@@ -72,7 +72,7 @@ struct SavedPhrasesView: View {
 
     private var emptyState: some View {
         VStack(spacing: 16) {
-            Image("emptyState")          // export the drawing from your design
+            Image(.minimalCoffeeCardStackWithBookmark)          
                 .resizable().scaledToFit()
                 .frame(width: 240)
                 .padding(.bottom, 32)

@@ -17,7 +17,7 @@ struct SavePhraseSheet: View {
                 .font(.system(size: 24))
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 72)
-                .background(Theme.blue.opacity(0.75), in: RoundedRectangle(cornerRadius: 16))
+                .card(radius: 16)
 
             Text("اختر تصنيفا")
                 .font(.system(size: 26))
@@ -31,7 +31,7 @@ struct SavePhraseSheet: View {
                     }
                 }
                 Button { showAll = true } label: {
-                    CategoryTile(title: "مزيد", icon: "square.grid.3x3", height: 114)
+                    CategoryTile(title: "مزيد", icon: "more", height: 114)
                 }
             }
 
@@ -50,6 +50,7 @@ struct SavePhraseSheet: View {
         .padding(.horizontal, 16)
         .padding(.top, 28)
         .frame(maxHeight: .infinity, alignment: .top)
+        .background(Theme.background.ignoresSafeArea())
         .environment(\.layoutDirection, .rightToLeft)
         .tint(Theme.maroon)
         .presentationDetents([.height(620), .large])
@@ -63,7 +64,12 @@ struct SavePhraseSheet: View {
     }
 }
 
+// Preview only: shows the sheet over an empty dimmed screen
 #Preview {
-    SavePhraseSheet(text: "أريد قهوة سوداء بدون سكر",
-                    store: PhraseStore(key: "previewSheet"))
+    Theme.background
+        .ignoresSafeArea()
+        .sheet(isPresented: .constant(true)) {
+            SavePhraseSheet(text: "أريد قهوة سوداء بدون سكر",
+                            store: PhraseStore(key: "previewSheet"))
+        }
 }

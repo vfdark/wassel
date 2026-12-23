@@ -14,12 +14,17 @@ struct Header: View {
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 40, height: 40)
-                        .background(Theme.maroon, in: Circle())
+                        .background(Theme.maroon.opacity(0.9), in: Circle())
+                        .shadow(color: .black.opacity(0.15), radius: 5, y: 2)
                 }
                 Spacer()
                 if let onEdit {
                     Button(action: onEdit) {
-                        Image(systemName: "pencil.circle").font(.system(size: 30))
+                        Image(systemName: "pencil.and.outline")
+                            .font(.system(size: 26, weight: .medium))
+                            .foregroundStyle(Theme.maroon)
+                            .frame(width: 40, height: 40)
+                            .shadow(color: .black.opacity(0.12), radius: 5, y: 3)
                     }
                 }
             }
