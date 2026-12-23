@@ -1,0 +1,268 @@
+import SwiftUI
+import AVFoundation
+
+struct ConversationView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var viewModel: ConversationViewModel
+    @FocusState private var replyIsFocused: Bool
+
+    private let onNewRequest: () -> Void
+    private let onSaveRequest: ((String) -> Void)?
+
+    init(
+        request: String,
+        initialReply: String? = nil,
+        onSaveRequest: ((String) -> Void)? = nil,
+        onNewRequest: @escaping () -> Void = {}
+    ) {
+        _viewModel = StateObject(wrappedValue: ConversationViewModel(
+            request: request, initialReply: initialReply
+        ))
+        self.onSaveRequest = onSaveRequest
+        self.onNewRequest = onNewRequest
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+                .onTapGesture { replyIsFocused = false }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        RequestCard(
+                            text: viewModel.request,
+                            isSpeaking: viewModel.isSpeaking,
+                            onSave: saveRequest,
+                            onSpeak: viewModel.toggleRequestSpeech
+                        )
+
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("الرد")
+                                .font(.title3.weight(.medium))
+                                .foregroundStyle(Color(.label))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+
+                            if viewModel.showsReplyEditor {
+                                replyEditor
+                            } else {
+                                receivedReply
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 24)
+                    .padding(.bottom, 16)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: viewModel.replyDraft) { _, _ in
+                    // Dictation has no keyboard caret to keep the latest line visible.
+                    if viewModel.isDictating { proxy.scrollTo("replyControls", anchor: .bottom) }
+                }
+            }
+        }
+        .background(CommunicationColors.background.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            newRequestButton
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("تم") { replyIsFocused = false }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in
+            viewModel.cancelDictation()
+        }
+        .onDisappear { viewModel.stopSpeech() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { viewModel.stopSpeech() }
+        }
+        .alert("تنبيه", isPresented: Binding(
+            get: { viewModel.notice != nil },
+            set: { if !$0 { viewModel.notice = nil } }
+        )) {
+            Button("حسنًا", role: .cancel) { viewModel.notice = nil }
+        } message: {
+            Text(viewModel.notice ?? "")
+        }
+    }
+
+    private var header: some View {
+        ZStack {
+            Text("المحادثة")
+                .font(.title2.bold())
+                .foregroundStyle(Color(.label))
+
+            HStack {
+                Spacer()
+                Button {
+                    viewModel.stopSpeech()
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .communicationGlass(
+                            in: Circle(),
+                            tint: CommunicationColors.primary,
+                            interactive: true
+                        )
+                        .shadow(color: .black.opacity(0.14), radius: 4, x: 0, y: 2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("الرجوع للكاميرا")
+            }
+            .environment(\.layoutDirection, .leftToRight)
+        }
+        .frame(minHeight: 48)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+    }
+
+    private var replyEditor: some View {
+        VStack(spacing: 0) {
+            // Grow with the draft. Only the conversation itself should scroll.
+            TextField("اكتب الرد هنا...", text: $viewModel.replyDraft, axis: .vertical)
+                .font(.body)
+                .foregroundStyle(Color(.label))
+                .tint(CommunicationColors.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .focused($replyIsFocused)
+                .disabled(viewModel.isDictating)
+                .padding(14)
+                .frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
+                .contentShape(Rectangle())
+                .onTapGesture { if !viewModel.isDictating { replyIsFocused = true } }
+                .accessibilityLabel("رد الشخص الآخر")
+
+            HStack {
+                Button {
+                    viewModel.sendReply()
+                    replyIsFocused = false
+                } label: {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 36, height: 36)
+                        .background(CommunicationColors.primary, in: Circle())
+                        .opacity(viewModel.canSendReply ? 1 : 0.4)
+                        .frame(width: 44, height: 44)
+                }
+                .disabled(!viewModel.canSendReply)
+                .accessibilityLabel("إرسال الرد")
+
+                Spacer()
+
+                if viewModel.isDictating {
+                    Text(viewModel.isFinishing ? "جارٍ إنهاء الإملاء…" : "جارٍ الإملاء…")
+                        .font(.caption)
+                        .foregroundStyle(CommunicationColors.primary)
+                }
+                Button {
+                    replyIsFocused = false
+                    viewModel.toggleDictation()
+                } label: {
+                    Image(systemName: viewModel.isDictating ? "stop.circle.fill" : "mic")
+                        .font(.system(size: 22))
+                        .foregroundStyle(viewModel.isDictating ? Color.red : CommunicationColors.primary)
+                        .frame(width: 44, height: 44)
+                }
+                .disabled(viewModel.isFinishing)
+                .accessibilityLabel(viewModel.isDictating ? "إيقاف الإملاء" : "إملاء الرد صوتيًا")
+            }
+            .buttonStyle(.plain)
+            .environment(\.layoutDirection, .leftToRight)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 8)
+            .id("replyControls")
+        }
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(CommunicationColors.primary, lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.10), radius: 4, x: 0, y: 2)
+    }
+
+    private var receivedReply: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button {
+                    viewModel.editReply()
+                    replyIsFocused = true
+                } label: {
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 21))
+                        .foregroundStyle(CommunicationColors.primary)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("تعديل الرد")
+                Spacer()
+            }
+            .environment(\.layoutDirection, .leftToRight)
+
+            Text(viewModel.submittedReply ?? "")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(Color(.label))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 100)
+                .padding(.horizontal, 18)
+                .padding(.bottom, 18)
+        }
+        .padding(4)
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.10), radius: 4, x: 0, y: 2)
+    }
+
+    private var newRequestButton: some View {
+        Button {
+            replyIsFocused = false
+            viewModel.stopSpeech()
+            onNewRequest()
+            dismiss()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "video")
+                Text("طلب آخر")
+            }
+            .font(.title3.weight(.medium))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .communicationGlass(
+                in: RoundedRectangle(cornerRadius: 18),
+                tint: CommunicationColors.primary,
+                interactive: true
+            )
+            .shadow(color: .black.opacity(0.12), radius: 4, x: 0, y: 2)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+        .background(CommunicationColors.background)
+    }
+
+    private func saveRequest() {
+        if let onSaveRequest {
+            onSaveRequest(viewModel.request)
+        } else {
+            // Wire this callback to the team's category picker later.
+            viewModel.notice = "اختيار التصنيف والحفظ لم يتم ربطهما بعد."
+        }
+    }
+}
+
+#Preview("Compose a reply") {
+    ConversationView(request: "أريد قهوة سوداء بدون سكر")
+}
+
+#Preview("Received reply") {
+    ConversationView(
+        request: "أريد قهوة سوداء بدون سكر",
+        initialReply: "أكيد، تفضّل."
+    )
+}
