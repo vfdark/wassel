@@ -1,0 +1,43 @@
+import SwiftUI
+
+struct RequestCard: View {
+    let text: String
+    let isSpeaking: Bool
+    let onSave: () -> Void
+    let onSpeak: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 0) {
+                Button(action: onSave) {
+                    Image(systemName: "bookmark")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("حفظ الطلب")
+
+                Button(action: onSpeak) {
+                    Image(systemName: isSpeaking ? "stop.fill" : "speaker.wave.2")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(isSpeaking ? "إيقاف نطق الطلب" : "نطق الطلب")
+                Spacer()
+            }
+            // Match the approved top-left card actions independently of RTL.
+            .environment(\.layoutDirection, .leftToRight)
+            .font(.system(size: 22))
+            .foregroundStyle(CommunicationColors.primary)
+            .buttonStyle(.plain)
+
+            Text(text)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(Color(.label))
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 155, alignment: .center)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 16)
+                .environment(\.layoutDirection, .rightToLeft)
+        }
+        .padding(12)
+        .background(CommunicationColors.surface, in: RoundedRectangle(cornerRadius: 24))
+    }
+}
