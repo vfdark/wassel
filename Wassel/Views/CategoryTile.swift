@@ -20,11 +20,7 @@ struct CategoryTile: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .frame(minHeight: height)
-        .background(
-            RoundedRectangle(cornerRadius: 18)
-                .fill(Color(.systemBackground))
-                .shadow(color: .black.opacity(0.08), radius: 6, x: 0, y: 2)
-        )
+        .card()
         .overlay(
             RoundedRectangle(cornerRadius: 18)
                 .strokeBorder(

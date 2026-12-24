@@ -1,3 +1,4 @@
+
 import SwiftUI
 import UIKit
 
@@ -11,6 +12,13 @@ enum Theme {
     })
     static let surface = Color(.secondarySystemBackground)
     static let background = CommunicationColors.background
+
+    // Soft color behind the glass, so the effect is visible.
+    static let glassBackground = LinearGradient(
+        colors: [maroon.opacity(0.18), Color.blue.opacity(0.10), Color.blue.opacity(0.22)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
 }
 
 extension View {
