@@ -2,19 +2,28 @@ import SwiftUI
 
 struct OnboardingView: View {
     let onComplete: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var currentPage: Int? = 0
 
     var body: some View {
         ZStack {
             // Background
-            Color("Background")
+            CommunicationColors.background
                 .ignoresSafeArea()
 
             VStack(spacing: 12) {
                 // Skip Button
-                Button("تخطي", action: onComplete)
-                    .font(.system(size: 25))
-                    .foregroundStyle(.burgundy)
+                Button(action: onComplete) {
+                    Text("تخطي")
+                        .font(.callout.weight(.medium))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .communicationGlass(in: Capsule(), interactive: true)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.maroon)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 32)
 
@@ -24,7 +33,7 @@ struct OnboardingView: View {
                         OnboardingPage(
                             image: "Bitmap",
                             title: "عبّر بإشارتك",
-                            text: "استخدم لغة الإشارة أمام الكاميرا،\nوحوّل طلبك إلى نص تعرضه\nللشخص الآخر."
+                            text: "استخدم لغة الإشارة أمام الكاميرا، وحوّل طلبك إلى نص تعرضه للشخص الآخر."
                         )
                         .containerRelativeFrame(.horizontal)
                         .id(0)
@@ -33,7 +42,7 @@ struct OnboardingView: View {
                         OnboardingPage(
                             image: "Bitmap2",
                             title: "بدون ما تعيد",
-                            text: "احفظ طلباتك المتكررة، واعرضها\nوقت تحتاجها بدون تسجيل جديد."
+                            text: "احفظ طلباتك المتكررة، واعرضها وقت تحتاجها بدون تسجيل جديد."
                         )
                         .containerRelativeFrame(.horizontal)
                         .id(1)
@@ -49,19 +58,21 @@ struct OnboardingView: View {
                     // Page Dots
                     HStack(spacing: 10) {
                         Circle()
-                            .fill(currentPage == 0 ? Color.black : Color.gray.opacity(0.4))
+                            .fill(currentPage == 0 ? Color.primary : Color.gray.opacity(0.4))
                             .frame(width: 8, height: 8)
 
                         Circle()
-                            .fill(currentPage == 1 ? Color.black : Color.gray.opacity(0.4))
+                            .fill(currentPage == 1 ? Color.primary : Color.gray.opacity(0.4))
                             .frame(width: 8, height: 8)
                     }
+
+                    .accessibilityHidden(true)
 
                     // Next Button
                     Button {
                         if currentPage == 0 {
                             // Animation Style
-                            withAnimation(.easeInOut(duration: 0.5)) {
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.5)) {
                                 currentPage = 1
                             }
                         } else if currentPage == 1 {
@@ -73,15 +84,17 @@ struct OnboardingView: View {
                                 .font(.system(size: 22, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .frame(width: 48, height: 48)
-                                .background(Color("Burgundy"), in: Circle())
+                                .communicationGlass(in: Circle(), tint: Theme.maroon, interactive: true)
                         } else {
                             Text("البدء")
-                                .font(.system(size: 22))
+                                .font(.title3)
                                 .foregroundStyle(.white)
-                                .frame(width: 70, height: 50)
-                                .background(Color("Burgundy"), in: Capsule())
+                                .padding(.horizontal, 14)
+                                .frame(minWidth: 70, minHeight: 50)
+                                .communicationGlass(in: Capsule(), tint: Theme.maroon, interactive: true)
                         }
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel(currentPage == 0 ? "التالي" : "البدء")
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
@@ -100,37 +113,36 @@ struct OnboardingPage: View {
     let text: String
 
     var body: some View {
-        VStack(spacing: 12) {
-            // Page Image
-            if image == "Bitmap" {
-                SignAnimationView()
-                    .padding(.vertical, 20)
-            } else if image == "Bitmap2"  {
-
-                    SaveAnimationView()
+        ScrollView {
+            VStack(spacing: 12) {
+                switch image {
+                case "Bitmap":
+                    SignAnimationView()
+                        .accessibilityHidden(true)
                         .padding(.vertical, 20)
+                case "Bitmap2":
+                    SaveAnimationView()
+                        .accessibilityHidden(true)
+                        .padding(.vertical, 20)
+                default:
+                    Image(image)
+                        .accessibilityHidden(true)
+                        .padding(.vertical, 40)
                 }
-                else {
-                Image(image)
-                    .padding(.vertical, 40)
+
+                Text(title)
+                    .font(.largeTitle.weight(.medium))
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                Text(text)
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-
-            // Page Title
-            Text(title)
-                .font(.system(size: 34))
-                .fontWeight(.medium)
-                .foregroundStyle(.black)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Page Text
-            Text(text)
-                .font(.system(size: 22))
-                .foregroundStyle(.gray)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            Spacer()
+            .padding(.horizontal, 32)
+            .padding(.bottom, 16)
         }
-        .padding(.horizontal, 32)
     }
 }
 

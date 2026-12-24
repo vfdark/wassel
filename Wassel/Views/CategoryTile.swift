@@ -11,13 +11,29 @@ struct CategoryTile: View {
             symbol
                 .foregroundStyle(Theme.maroon)
                 .frame(height: 34)
-            Text(title).font(.system(size: 16)).foregroundStyle(.black)
+            Text(title)
+                .font(.callout)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Color(.label))
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: height)
-        .card()
-        .overlay(RoundedRectangle(cornerRadius: 18)
-            .stroke(Theme.maroon, lineWidth: isSelected ? 2 : 0))
+        .padding(.vertical, 8)
+        .frame(minHeight: height)
+        .background(
+            RoundedRectangle(cornerRadius: 18)
+                .fill(Color(.systemBackground))
+                .shadow(color: .black.opacity(0.08), radius: 6, x: 0, y: 2)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(
+                    Theme.maroon,
+                    lineWidth: isSelected ? 2 : 0
+                )
+                .allowsHitTesting(false)
+        )
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     @ViewBuilder private var symbol: some View {
@@ -28,7 +44,7 @@ struct CategoryTile: View {
                 .overlay {
                     Image(systemName: "airplane")
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(Theme.surface)
+                        .foregroundStyle(Color(.systemBackground))
                 }
         case "doc.text":        // paperwork: page with quote marks
             VStack(spacing: 3) {

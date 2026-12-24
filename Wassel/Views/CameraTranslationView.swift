@@ -5,10 +5,13 @@ struct CameraTranslationView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @StateObject private var viewModel: CameraTranslationViewModel
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     @State private var notice: String?
     @State private var phraseStore = PhraseStore()
     @State private var phraseToSave: String?
     @State private var destination: Destination?
+    @State private var didSave = false
+    @State private var showSavedBanner = false
 
     private enum Destination: Identifiable, Hashable {
         case conversation(String)
@@ -43,9 +46,6 @@ struct CameraTranslationView: View {
                     .padding(.bottom, 18)
                 TranslationPanel(
                     text: requestText,
-                    onCopy: {
-                        UIPasteboard.general.string = viewModel.recognizedText
-                    },
                     onConfirm: {
                         guard viewModel.canConfirm else { return }
                         destination = .conversation(viewModel.recognizedText)
@@ -56,7 +56,7 @@ struct CameraTranslationView: View {
                     },
                     onReset: {
                         viewModel.resetRequest(
-                            automaticallyDismissUndo: !UIAccessibility.isVoiceOverRunning
+                            automaticallyDismissUndo: !UIAccessibility.isVoiceOverRunning && !switchControlEnabled
                         )
                     },
                     onDelete: viewModel.deleteLastCharacter
@@ -66,6 +66,7 @@ struct CameraTranslationView: View {
             .padding(.top, 8)
             .padding(.bottom, 12)
         }
+        .savedFeedback(isShown: $showSavedBanner)
         .onAppear {
             if canRunCamera { viewModel.activateCamera() }
         }
@@ -97,9 +98,16 @@ struct CameraTranslationView: View {
         .sheet(isPresented: Binding(
             get: { phraseToSave != nil },
             set: { if !$0 { phraseToSave = nil } }
-        )) {
+        ), onDismiss: {
+            // Show the alert after the sheet closes, so the user can see it.
+            if didSave {
+                didSave = false
+                showSavedBanner = true
+            }
+        }) {
             if let phraseToSave {
-                SavePhraseSheet(text: phraseToSave, store: phraseStore)
+                SavePhraseSheet(text: phraseToSave, store: phraseStore,
+                                onSaved: { didSave = true })
             }
         }
         .alert("تجربة الواجهة", isPresented: Binding(
@@ -125,6 +133,8 @@ struct CameraTranslationView: View {
             roundButton("camera.rotate", label: "تبديل الكاميرا") {
                 Task { await viewModel.flipCamera() }
             }
+            .accessibilityAction(named: Text("تكبير الصورة")) { viewModel.zoomCamera(by: 1.25) }
+            .accessibilityAction(named: Text("تصغير الصورة")) { viewModel.zoomCamera(by: 0.8) }
             .disabled(viewModel.cameraStatus != .running || viewModel.isSwitchingCamera)
             Spacer()
             roundButton("bookmark", label: "فتح المحفوظات") {

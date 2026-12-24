@@ -10,6 +10,10 @@ struct ConversationView: View {
     private let onNewRequest: () -> Void
     private let phraseStore: PhraseStore
     @State private var showsSaveSheet = false
+    @State private var didSave = false
+    @State private var isSaved = false
+    @State private var showSavedBanner = false
+    @State private var sentCount = 0
 
     init(
         request: String,
@@ -34,6 +38,7 @@ struct ConversationView: View {
                         RequestCard(
                             text: viewModel.request,
                             isSpeaking: viewModel.isSpeaking,
+                            isSaved: isSaved,
                             onSave: {
                                 replyIsFocused = false
                                 viewModel.stopSpeech()
@@ -68,8 +73,13 @@ struct ConversationView: View {
         }
         .background(CommunicationColors.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            newRequestButton
+            // Hide while typing so the button doesn't ride up with the keyboard.
+            if !replyIsFocused {
+                newRequestButton
+            }
         }
+        .savedFeedback(isShown: $showSavedBanner)
+        .sensoryFeedback(.impact, trigger: sentCount)
         .environment(\.layoutDirection, .rightToLeft)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -84,8 +94,16 @@ struct ConversationView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { viewModel.stopSpeech() }
         }
-        .sheet(isPresented: $showsSaveSheet) {
-            SavePhraseSheet(text: viewModel.request, store: phraseStore)
+        .sheet(isPresented: $showsSaveSheet, onDismiss: {
+            // Show the alert after the sheet closes, so the user can see it.
+            if didSave {
+                didSave = false
+                isSaved = true
+                showSavedBanner = true
+            }
+        }) {
+            SavePhraseSheet(text: viewModel.request, store: phraseStore,
+                            onSaved: { didSave = true })
         }
         .alert("تنبيه", isPresented: Binding(
             get: { viewModel.notice != nil },
@@ -100,6 +118,7 @@ struct ConversationView: View {
     private var header: some View {
         ZStack {
             Text("المحادثة")
+                .accessibilityAddTraits(.isHeader)
                 .font(.title2.bold())
                 .foregroundStyle(Color(.label))
 
@@ -149,6 +168,7 @@ struct ConversationView: View {
             HStack {
                 Button {
                     viewModel.sendReply()
+                    sentCount += 1
                     replyIsFocused = false
                 } label: {
                     Image(systemName: "arrow.up")
@@ -213,10 +233,8 @@ struct ConversationView: View {
             }
             .environment(\.layoutDirection, .leftToRight)
 
-            Text(viewModel.submittedReply ?? "")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(Color(.label))
-                .multilineTextAlignment(.center)
+            SelectableText(text: viewModel.submittedReply ?? "", style: .title2,
+                           weight: .semibold, alignment: .center)
                 .frame(maxWidth: .infinity, minHeight: 100)
                 .padding(.horizontal, 18)
                 .padding(.bottom, 18)

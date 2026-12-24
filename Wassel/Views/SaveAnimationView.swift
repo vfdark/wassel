@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SaveAnimationView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var current = 0
     @State private var showCard = false
     @State private var marked = false
@@ -64,7 +65,15 @@ struct SaveAnimationView: View {
         }
         .frame(width: 320, height: 260)
         .environment(\.layoutDirection, .leftToRight)
-        .task { await play() }
+         .task(id: reduceMotion) {
+            if reduceMotion {
+                savedCount = phrases.count
+                showCard = false
+                marked = false
+                replay = false} else {
+                try? await play()
+            }
+        }
     }
 
     // Saved Row
@@ -85,32 +94,32 @@ struct SaveAnimationView: View {
     }
 
     // Animation Loop
-    private func play() async {
+    private func play() async throws {
         while !Task.isCancelled {
             for index in phrases.indices {
                 current = index
                 withAnimation(.spring(duration: 0.4)) { showCard = true }
-                try? await Task.sleep(for: .seconds(0.6))
+                try await Task.sleep(for: .seconds(0.6))
                 withAnimation(.spring(duration: 0.5, bounce: 0.6)) { marked = true }
-                try? await Task.sleep(for: .seconds(0.8))
+                try await Task.sleep(for: .seconds(0.8))
                 withAnimation(.easeInOut(duration: 0.5)) {
                     savedCount = index + 1
                     showCard = false
                     marked = false
                 }
-                try? await Task.sleep(for: .seconds(0.5))
+                try await Task.sleep(for: .seconds(0.5))
             }
 
             // Quick Show
             withAnimation(.spring(duration: 0.4, bounce: 0.5)) { replay = true }
-            try? await Task.sleep(for: .seconds(1.8))
+            try await Task.sleep(for: .seconds(1.8))
 
             // Reset
             withAnimation(.easeIn(duration: 0.3)) {
                 replay = false
                 savedCount = 0
             }
-            try? await Task.sleep(for: .seconds(0.5))
+            try await Task.sleep(for: .seconds(0.5))
         }
     }
 }

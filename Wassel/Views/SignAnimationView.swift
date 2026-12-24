@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SignAnimationView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var step = 0
     @State private var showCard = false
     @State private var showText = false
@@ -63,7 +64,14 @@ struct SignAnimationView: View {
         }
         .frame(width: 320, height: 260)
         .environment(\.layoutDirection, .leftToRight)
-        .task { await play() }
+         .task(id: reduceMotion) {
+            if reduceMotion {
+                showCard = true
+                showText = true
+                showCheck = true} else {
+                try? await play()
+            }
+        }
     }
 
     // Person Shape
@@ -121,21 +129,21 @@ struct SignAnimationView: View {
     }
 
     // Animation Loop
-    private func play() async {
+    private func play() async throws {
         while !Task.isCancelled {
             // Signing Motion
             for index in poses.indices {
                 withAnimation(.easeInOut(duration: 0.35)) { step = index }
-                try? await Task.sleep(for: .seconds(0.45))
+                try await Task.sleep(for: .seconds(0.45))
             }
 
             // Show Result
             withAnimation(.spring(duration: 0.5)) { showCard = true }
-            try? await Task.sleep(for: .seconds(0.5))
+            try await Task.sleep(for: .seconds(0.5))
             withAnimation(.easeOut(duration: 0.6)) { showText = true }
-            try? await Task.sleep(for: .seconds(0.7))
+            try await Task.sleep(for: .seconds(0.7))
             withAnimation(.spring(duration: 0.4, bounce: 0.6)) { showCheck = true }
-            try? await Task.sleep(for: .seconds(1.5))
+            try await Task.sleep(for: .seconds(1.5))
 
             // Reset
             withAnimation(.easeIn(duration: 0.3)) {
@@ -143,7 +151,7 @@ struct SignAnimationView: View {
                 showText = false
                 showCheck = false
             }
-            try? await Task.sleep(for: .seconds(0.5))
+            try await Task.sleep(for: .seconds(0.5))
         }
     }
 }

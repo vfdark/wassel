@@ -3,6 +3,7 @@ import SwiftUI
 struct RequestCard: View {
     let text: String
     let isSpeaking: Bool
+    var isSaved: Bool = false
     let onSave: () -> Void
     let onSpeak: () -> Void
 
@@ -10,10 +11,11 @@ struct RequestCard: View {
         VStack(spacing: 12) {
             HStack(spacing: 0) {
                 Button(action: onSave) {
-                    Image(systemName: "bookmark")
+                    Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
+                        .contentTransition(.symbolEffect(.replace))
                         .frame(width: 44, height: 44)
                 }
-                .accessibilityLabel("حفظ الطلب")
+                .accessibilityLabel(isSaved ? "تم حفظ الطلب" : "حفظ الطلب")
 
                 Button(action: onSpeak) {
                     Image(systemName: isSpeaking ? "stop.fill" : "speaker.wave.2")
@@ -28,16 +30,15 @@ struct RequestCard: View {
             .foregroundStyle(CommunicationColors.primary)
             .buttonStyle(.plain)
 
-            Text(text)
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(Color(.label))
-                .multilineTextAlignment(.leading)
+            SelectableText(text: text, style: .title2, weight: .semibold)
                 .frame(maxWidth: .infinity, minHeight: 155, alignment: .center)
                 .padding(.horizontal, 10)
                 .padding(.bottom, 16)
                 .environment(\.layoutDirection, .rightToLeft)
         }
         .padding(12)
-        .background(CommunicationColors.surface, in: RoundedRectangle(cornerRadius: 24))
+        .communicationGlass(in: RoundedRectangle(cornerRadius: 24),
+                            tint: CommunicationColors.surface,
+                            fallback: Color(.secondarySystemBackground))
     }
 }

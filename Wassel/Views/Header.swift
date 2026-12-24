@@ -7,25 +7,33 @@ struct Header: View {
 
     var body: some View {
         ZStack {
-            Text(title).font(.system(size: 30, weight: .semibold))
+            Text(title)
+                .font(.title.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 52)
+                .accessibilityAddTraits(.isHeader)
             HStack {
                 Button { dismiss() } label: {
                     Image(systemName: "chevron.backward")   // points right in RTL
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
-                        .background(Theme.maroon.opacity(0.9), in: Circle())
+                        .frame(width: 44, height: 44)
+                        .communicationGlass(in: Circle(), tint: Theme.maroon, interactive: true)
                         .shadow(color: .black.opacity(0.15), radius: 5, y: 2)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("رجوع")
                 Spacer()
                 if let onEdit {
                     Button(action: onEdit) {
                         Image(systemName: "pencil.and.outline")
                             .font(.system(size: 26, weight: .medium))
-                            .foregroundStyle(Theme.maroon)
-                            .frame(width: 40, height: 40)
-                            .shadow(color: .black.opacity(0.12), radius: 5, y: 3)
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 44, height: 44)
+                            .communicationGlass(in: Circle(), fallback: Theme.surface, interactive: true)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("تعديل المحفوظات")
                 }
             }
         }

@@ -4,9 +4,11 @@ struct SavePhraseSheet: View {
     @State private var vm: SavePhraseViewModel
     @State private var showAll = false
     @Environment(\.dismiss) private var dismiss
+    private let onSaved: () -> Void
 
-    init(text: String, store: PhraseStore) {
+    init(text: String, store: PhraseStore, onSaved: @escaping () -> Void = {}) {
         _vm = State(initialValue: SavePhraseViewModel(text: text, store: store))
+        self.onSaved = onSaved
     }
 
     var body: some View {
@@ -34,9 +36,11 @@ struct SavePhraseSheet: View {
                     CategoryTile(title: "مزيد", icon: "more", height: 114)
                 }
             }
+            .sensoryFeedback(.selection, trigger: vm.selected)
 
             Button {
                 vm.save()
+                onSaved()
                 dismiss()
             } label: {
                 Text("حفظ")
