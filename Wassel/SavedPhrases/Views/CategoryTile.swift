@@ -9,15 +9,22 @@ struct CategoryTile: View {
     var body: some View {
         VStack(spacing: 8) {
             symbol
-                .foregroundStyle(Theme.maroon)
+                .foregroundStyle(Theme.accent)
                 .frame(height: 34)
-            Text(title).font(.system(size: 16)).foregroundStyle(.black)
+            Text(title)
+                .font(.callout)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: height)
-        .card()
+        .padding(.vertical, 8)
+        .frame(minHeight: height)
+        .card(interactive: true)
         .overlay(RoundedRectangle(cornerRadius: 18)
-            .stroke(Theme.maroon, lineWidth: isSelected ? 2 : 0))
+            .strokeBorder(Theme.accent, lineWidth: isSelected ? 2 : 0)
+            .allowsHitTesting(false))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     @ViewBuilder private var symbol: some View {

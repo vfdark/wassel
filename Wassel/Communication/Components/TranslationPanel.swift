@@ -2,8 +2,8 @@ import SwiftUI
 
 struct TranslationPanel: View {
     @Binding var text: String
+    @ScaledMetric(relativeTo: .title3) private var textHeight = 76
     @FocusState private var isTyping: Bool
-    let onCopy: () -> Void
     let onConfirm: () -> Void
     let onSave: () -> Void
     let onReset: () -> Void
@@ -34,16 +34,7 @@ struct TranslationPanel: View {
     }
 
     private var textArea: some View {
-        HStack(spacing: 4) {
-            Button(action: onCopy) {
-                Image(systemName: "doc.on.doc")
-                    .font(.system(size: 20))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel("نسخ النص")
-            .disabled(!hasText)
-
+        Group {
             #if DEBUG
             TextField("اكتبي طلبك للتجربة", text: $text, axis: .vertical)
                 .lineLimit(1...2)
@@ -55,23 +46,18 @@ struct TranslationPanel: View {
                     }
                 }
                 .font(.title3)
-                .foregroundStyle(Color(.label))
-                .environment(\.layoutDirection, .rightToLeft)
-                .padding(.trailing, 12)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
             #else
             ScrollView {
-                Text(text)
-                    .font(.title3)
-                    .foregroundStyle(Color(.label))
-                    .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                    .environment(\.layoutDirection, .rightToLeft)
+                SelectableText(text: text, style: .title3)
+                    .padding(.vertical, 10)
             }
-            .padding(.trailing, 12)
             #endif
         }
-        // Physical placement: Copy stays LEFT even when the app is RTL.
-        .environment(\.layoutDirection, .leftToRight)
-        .frame(height: 76)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 14)
+        .frame(height: textHeight)
         .foregroundStyle(CommunicationColors.primary)
         .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 16))
     }

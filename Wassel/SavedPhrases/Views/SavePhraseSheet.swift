@@ -3,6 +3,7 @@ import SwiftUI
 struct SavePhraseSheet: View {
     @State private var vm: SavePhraseViewModel
     @State private var showAll = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
 
     init(text: String, store: PhraseStore) {
@@ -12,19 +13,19 @@ struct SavePhraseSheet: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                Text("حفظ العبارة").font(.system(size: 30, weight: .semibold))
+                Text("حفظ العبارة").font(.title.weight(.semibold)).accessibilityAddTraits(.isHeader)
 
-                Text(vm.text)
-                    .font(.system(size: 24))
-                    .multilineTextAlignment(.center)
+                SelectableText(text: vm.text, style: .title2, alignment: .center)
+                    .padding(12)
                     .frame(maxWidth: .infinity, minHeight: 72)
                     .card(radius: 16)
 
                 Text("اختر تصنيفا")
-                    .font(.system(size: 26))
+                    .font(.title2)
+                    .accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
                     ForEach(vm.quickCategories) { category in
                         Button { vm.selected = category } label: {
                             CategoryTile(title: category.title, icon: category.icon,
@@ -35,17 +36,21 @@ struct SavePhraseSheet: View {
                         CategoryTile(title: "مزيد", icon: "more", height: 114)
                     }
                 }
+                .buttonStyle(.plain)
 
                 Button {
                     vm.save()
                     dismiss()
                 } label: {
                     Text("حفظ")
-                        .font(.system(size: 30, weight: .semibold))
+                        .font(.title2.weight(.semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 54)
-                        .background(Theme.maroon, in: RoundedRectangle(cornerRadius: 14))
+                        .communicationGlass(in: RoundedRectangle(cornerRadius: 14),
+                                            tint: Theme.maroon, interactive: true)
                 }
+                .buttonStyle(.plain)
+                .opacity(vm.canSave ? 1 : 0.55)
                 .disabled(!vm.canSave)
             }
             .padding(.horizontal, 16)

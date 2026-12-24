@@ -5,6 +5,7 @@ struct CameraTranslationView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @StateObject private var viewModel: CameraTranslationViewModel
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     @State private var notice: String?
     @State private var phraseStore = PhraseStore()
     @State private var phraseToSave: String?
@@ -43,9 +44,6 @@ struct CameraTranslationView: View {
                     .padding(.bottom, 18)
                 TranslationPanel(
                     text: requestText,
-                    onCopy: {
-                        UIPasteboard.general.string = viewModel.recognizedText
-                    },
                     onConfirm: {
                         guard viewModel.canConfirm else { return }
                         destination = .conversation(viewModel.recognizedText)
@@ -56,7 +54,7 @@ struct CameraTranslationView: View {
                     },
                     onReset: {
                         viewModel.resetRequest(
-                            automaticallyDismissUndo: !UIAccessibility.isVoiceOverRunning
+                            automaticallyDismissUndo: !UIAccessibility.isVoiceOverRunning && !switchControlEnabled
                         )
                     },
                     onDelete: viewModel.deleteLastCharacter
@@ -125,6 +123,8 @@ struct CameraTranslationView: View {
             roundButton("camera.rotate", label: "تبديل الكاميرا") {
                 Task { await viewModel.flipCamera() }
             }
+            .accessibilityAction(named: Text("تكبير الصورة")) { viewModel.zoomCamera(by: 1.25) }
+            .accessibilityAction(named: Text("تصغير الصورة")) { viewModel.zoomCamera(by: 0.8) }
             .disabled(viewModel.cameraStatus != .running || viewModel.isSwitchingCamera)
             Spacer()
             roundButton("bookmark", label: "فتح المحفوظات") {

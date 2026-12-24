@@ -1,8 +1,9 @@
 import SwiftUI
 
-struct CommunicationGlassSurface<S: Shape>: ViewModifier {
+struct CommunicationGlassSurface<S: InsettableShape>: ViewModifier {
     let shape: S
-    let tint: Color
+    let tint: Color?
+    let fallback: Color
     let isInteractive: Bool
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -18,20 +19,28 @@ struct CommunicationGlassSurface<S: Shape>: ViewModifier {
                 in: shape
             )
         } else {
-            content.background(tint, in: shape)
+            content.background(fallback, in: shape)
+                .overlay {
+                    if contrast == .increased {
+                        shape.strokeBorder(.primary.opacity(0.7), lineWidth: 1)
+                            .allowsHitTesting(false)
+                    }
+                }
         }
     }
 }
 
 extension View {
-    func communicationGlass<S: Shape>(
+    func communicationGlass<S: InsettableShape>(
         in shape: S,
-        tint: Color,
+        tint: Color? = nil,
+        fallback: Color? = nil,
         interactive: Bool = false
     ) -> some View {
         modifier(CommunicationGlassSurface(
             shape: shape,
             tint: tint,
+            fallback: fallback ?? tint ?? Color(.systemBackground),
             isInteractive: interactive
         ))
     }

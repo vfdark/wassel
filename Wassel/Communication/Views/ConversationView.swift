@@ -100,6 +100,7 @@ struct ConversationView: View {
     private var header: some View {
         ZStack {
             Text("المحادثة")
+                .accessibilityAddTraits(.isHeader)
                 .font(.title2.bold())
                 .foregroundStyle(Color(.label))
 
@@ -213,10 +214,8 @@ struct ConversationView: View {
             }
             .environment(\.layoutDirection, .leftToRight)
 
-            Text(viewModel.submittedReply ?? "")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(Color(.label))
-                .multilineTextAlignment(.center)
+            SelectableText(text: viewModel.submittedReply ?? "", style: .title2,
+                           weight: .semibold, alignment: .center)
                 .frame(maxWidth: .infinity, minHeight: 100)
                 .padding(.horizontal, 18)
                 .padding(.bottom, 18)
