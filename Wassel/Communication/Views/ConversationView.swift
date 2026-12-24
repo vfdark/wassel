@@ -8,18 +8,19 @@ struct ConversationView: View {
     @FocusState private var replyIsFocused: Bool
 
     private let onNewRequest: () -> Void
-    private let onSaveRequest: ((String) -> Void)?
+    private let phraseStore: PhraseStore
+    @State private var showsSaveSheet = false
 
     init(
         request: String,
         initialReply: String? = nil,
-        onSaveRequest: ((String) -> Void)? = nil,
+        phraseStore: PhraseStore,
         onNewRequest: @escaping () -> Void = {}
     ) {
         _viewModel = StateObject(wrappedValue: ConversationViewModel(
             request: request, initialReply: initialReply
         ))
-        self.onSaveRequest = onSaveRequest
+        self.phraseStore = phraseStore
         self.onNewRequest = onNewRequest
     }
 
@@ -33,7 +34,11 @@ struct ConversationView: View {
                         RequestCard(
                             text: viewModel.request,
                             isSpeaking: viewModel.isSpeaking,
-                            onSave: saveRequest,
+                            onSave: {
+                                replyIsFocused = false
+                                viewModel.stopSpeech()
+                                showsSaveSheet = true
+                            },
                             onSpeak: viewModel.toggleRequestSpeech
                         )
 
@@ -78,6 +83,9 @@ struct ConversationView: View {
         .onDisappear { viewModel.stopSpeech() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { viewModel.stopSpeech() }
+        }
+        .sheet(isPresented: $showsSaveSheet) {
+            SavePhraseSheet(text: viewModel.request, store: phraseStore)
         }
         .alert("تنبيه", isPresented: Binding(
             get: { viewModel.notice != nil },
@@ -245,24 +253,16 @@ struct ConversationView: View {
         .padding(.bottom, 12)
         .background(CommunicationColors.background)
     }
-
-    private func saveRequest() {
-        if let onSaveRequest {
-            onSaveRequest(viewModel.request)
-        } else {
-            // Wire this callback to the team's category picker later.
-            viewModel.notice = "اختيار التصنيف والحفظ لم يتم ربطهما بعد."
-        }
-    }
 }
 
 #Preview("Compose a reply") {
-    ConversationView(request: "أريد قهوة سوداء بدون سكر")
+    ConversationView(request: "أريد قهوة سوداء بدون سكر", phraseStore: PhraseStore(key: "previewConversation"))
 }
 
 #Preview("Received reply") {
     ConversationView(
         request: "أريد قهوة سوداء بدون سكر",
-        initialReply: "أكيد، تفضّل."
+        initialReply: "أكيد، تفضّل.",
+        phraseStore: PhraseStore(key: "previewConversation")
     )
 }

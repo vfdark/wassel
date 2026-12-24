@@ -1,0 +1,62 @@
+import SwiftUI
+
+struct CategoryTile: View {
+    let title: String
+    let icon: String
+    var height: CGFloat = 80
+    var isSelected = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            symbol
+                .foregroundStyle(Theme.maroon)
+                .frame(height: 34)
+            Text(title).font(.system(size: 16)).foregroundStyle(.black)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .card()
+        .overlay(RoundedRectangle(cornerRadius: 18)
+            .stroke(Theme.maroon, lineWidth: isSelected ? 2 : 0))
+    }
+
+    @ViewBuilder private var symbol: some View {
+        switch icon {
+        case "ticket":          // travel: ticket with a plane
+            Image(systemName: "ticket.fill")
+                .font(.system(size: 30))
+                .overlay {
+                    Image(systemName: "airplane")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Theme.surface)
+                }
+        case "doc.text":        // paperwork: page with quote marks
+            VStack(spacing: 3) {
+                Image(systemName: "quote.opening").font(.system(size: 11, weight: .black))
+                Capsule().frame(width: 12, height: 2)
+                Capsule().frame(width: 12, height: 2)
+            }
+            .frame(width: 23, height: 29)
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(lineWidth: 2.5))
+        case "laptopcomputer":  // work: laptop with glare lines
+            VStack(spacing: 1) {
+                Text("//")
+                    .font(.system(size: 9, weight: .bold))
+                    .environment(\.layoutDirection, .leftToRight)
+                    .frame(width: 22, height: 15)
+                    .overlay(RoundedRectangle(cornerRadius: 3).stroke(lineWidth: 2.5))
+                Capsule().frame(width: 30, height: 2.5)
+            }
+        case "more":
+            Image(systemName: "square.grid.3x3.square.badge.ellipsis")
+                .font(.system(size: 28))
+        default:
+            Image(systemName: icon).font(.system(size: 30))
+        }
+    }
+}
+
+#Preview {
+    CategoryTile(title: "مقهى", icon: "cup.and.saucer.fill")
+        .frame(width: 100)
+}

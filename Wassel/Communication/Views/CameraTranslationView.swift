@@ -6,7 +6,20 @@ struct CameraTranslationView: View {
     @Environment(\.openURL) private var openURL
     @StateObject private var viewModel: CameraTranslationViewModel
     @State private var notice: String?
-    @State private var confirmedRequest: String?
+    @State private var phraseStore = PhraseStore()
+    @State private var phraseToSave: String?
+    @State private var destination: Destination?
+
+    private enum Destination: Identifiable, Hashable {
+        case conversation(String)
+        case savedPhrases
+
+        var id: Self { self }
+    }
+
+    private var canRunCamera: Bool {
+        !isCanvasPreview && destination == nil && phraseToSave == nil && scenePhase == .active
+    }
 
     private var isCanvasPreview: Bool {
         ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
@@ -35,9 +48,12 @@ struct CameraTranslationView: View {
                     },
                     onConfirm: {
                         guard viewModel.canConfirm else { return }
-                        confirmedRequest = viewModel.recognizedText
+                        destination = .conversation(viewModel.recognizedText)
                     },
-                    onSave: { notice = "سنربط اختيار التصنيف والحفظ في الخطوة القادمة." },
+                    onSave: {
+                        guard viewModel.canConfirm else { return }
+                        phraseToSave = viewModel.recognizedText
+                    },
                     onReset: {
                         viewModel.resetRequest(
                             automaticallyDismissUndo: !UIAccessibility.isVoiceOverRunning
@@ -51,45 +67,41 @@ struct CameraTranslationView: View {
             .padding(.bottom, 12)
         }
         .onAppear {
-            if !isCanvasPreview, confirmedRequest == nil {
-                viewModel.activateCamera()
-            }
+            if canRunCamera { viewModel.activateCamera() }
         }
-        .onDisappear {
-            viewModel.deactivateCamera()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            guard !isCanvasPreview else { return }
-            if phase == .active, confirmedRequest == nil {
+        .onDisappear { viewModel.deactivateCamera() }
+        .onChange(of: canRunCamera) { _, canRun in
+            // Permission alerts temporarily make the scene inactive.
+            if canRun {
                 viewModel.activateCamera()
-            } else if phase == .background {
+            } else if scenePhase == .background || destination != nil || phraseToSave != nil {
                 viewModel.deactivateCamera()
             }
-            // Do not cancel the permission request when its system alert
-            // temporarily makes the app inactive.
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { viewModel.deactivateCamera() }
         }
         .onChange(of: viewModel.cameraActionError) { _, error in
             if let error { notice = error }
         }
-        .onChange(of: confirmedRequest) { _, request in
-            guard !isCanvasPreview else { return }
-            if request != nil {
-                viewModel.deactivateCamera()
-            } else if scenePhase == .active {
-                viewModel.activateCamera()
-            }
-        }
-        .fullScreenCover(isPresented: Binding(
-            get: { confirmedRequest != nil },
-            set: { if !$0 { confirmedRequest = nil } }
-        )) {
-            if let request = confirmedRequest {
-                ConversationView(request: request, onNewRequest: {
+        .fullScreenCover(item: $destination) { destination in
+            switch destination {
+            case .conversation(let request):
+                ConversationView(request: request, phraseStore: phraseStore, onNewRequest: {
                     viewModel.beginNewRequest()
                 })
+            case .savedPhrases:
+                SavedPhrasesView(store: phraseStore)
             }
         }
-        // Temporary notices make unconnected navigation explicit, not silent.
+        .sheet(isPresented: Binding(
+            get: { phraseToSave != nil },
+            set: { if !$0 { phraseToSave = nil } }
+        )) {
+            if let phraseToSave {
+                SavePhraseSheet(text: phraseToSave, store: phraseStore)
+            }
+        }
         .alert("تجربة الواجهة", isPresented: Binding(
             get: { notice != nil },
             set: { if !$0 { notice = nil } }
@@ -116,7 +128,7 @@ struct CameraTranslationView: View {
             .disabled(viewModel.cameraStatus != .running || viewModel.isSwitchingCamera)
             Spacer()
             roundButton("bookmark", label: "فتح المحفوظات") {
-                notice = "سنربط هذا الزر بصفحة المحفوظات لاحقًا."
+                destination = .savedPhrases
             }
         }
         .environment(\.layoutDirection, .leftToRight)
