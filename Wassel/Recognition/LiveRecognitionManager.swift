@@ -329,15 +329,19 @@ final class LiveRecognitionManager: ObservableObject {
 
                             self.pendingWords = words
 
-                            for word in words {
+                            var recentSuggestions: [String] = []
 
-                                if !self.availableSuggestions
-                                    .contains(word) {
+                            for word in words + self.availableSuggestions {
+                                if !recentSuggestions.contains(word) {
+                                    recentSuggestions.append(word)
+                                }
 
-                                    self.availableSuggestions
-                                        .append(word)
+                                if recentSuggestions.count >= 8 {
+                                    break
                                 }
                             }
+
+                            self.availableSuggestions = recentSuggestions
                         }
 
                         let pending = self.pendingWords

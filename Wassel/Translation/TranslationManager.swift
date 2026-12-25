@@ -48,6 +48,33 @@ private struct TranslationRule: Decodable {
     let prefix: String
     let output: String
     let vocabulary: [String: String]
+    let standalone: String?
+    let coordinate: Bool?
+}
+
+private struct LexicalEntry: Decodable {
+    let display: String
+    let category: String
+    let contextual: Bool
+}
+
+private struct NounPredicate: Decodable {
+    let text: String
+    let gender: String
+}
+
+private struct PredicateAdjective: Decodable {
+    let m: String
+    let f: String
+}
+
+private struct TranslationConfig: Decodable {
+    let version: Int
+    let rules: [TranslationRule]
+    let lexicon: [String: LexicalEntry]
+    let standaloneWords: [String: String]
+    let nounPredicates: [String: NounPredicate]
+    let adjectives: [String: PredicateAdjective]
 }
 
 // MARK: - Translation Manager
@@ -59,23 +86,43 @@ final class TranslationManager {
     private let ambiguous: [String: [String]]
 
     private let rules: [TranslationRule]
+    private let lexicon: [String: LexicalEntry]
+    private let standaloneWords: [String: String]
+    private let nounPredicates: [String: NounPredicate]
+    private let adjectives: [String: PredicateAdjective]
 
     init() throws {
 
-        dictionary = try Self.loadJSON(
+        let rawDictionary = try Self.loadJSON(
             "gloss_dictionary",
             as: [String: String].self
         )
+
+        // Retain existing exact translations, but make whitespace variants reachable.
+        // Prefer the original canonical key if both variants exist.
+        var normalizedDictionary = rawDictionary
+        for key in rawDictionary.keys.sorted() {
+            let canonical = Self.normalize(key)
+            if normalizedDictionary[canonical] == nil {
+                normalizedDictionary[canonical] = rawDictionary[key]
+            }
+        }
+        dictionary = normalizedDictionary
 
         ambiguous = try Self.loadJSON(
             "ambiguous_glosses",
             as: [String: [String]].self
         )
 
-        let loadedRules = try Self.loadJSON(
+        let config = try Self.loadJSON(
             "translation_rules",
-            as: [TranslationRule].self
+            as: TranslationConfig.self
         )
+        lexicon = config.lexicon
+        standaloneWords = config.standaloneWords
+        nounPredicates = config.nounPredicates
+        adjectives = config.adjectives
+        let loadedRules = config.rules
 
         // More specific rules first
 
@@ -125,12 +172,20 @@ final class TranslationManager {
     // MARK: - Translate Gloss
 
     func translate(gloss: String) -> TranslationResult {
+        translate(gloss: gloss, depth: 0)
+    }
+
+    private static func normalize(_ text: String) -> String {
+        text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+
+    private func translate(gloss: String, depth: Int) -> TranslationResult {
 
         let original = gloss
-
-        let normalized = gloss
-            .split(whereSeparator: { $0.isWhitespace })
-            .joined(separator: " ")
+        let normalized = Self.normalize(gloss)
+        guard depth < 5, !normalized.isEmpty else {
+            return TranslationResult(text: original, method: .unknown)
+        }
 
         // 1. Ambiguous sequence
 
@@ -157,6 +212,16 @@ final class TranslationManager {
 
         for rule in rules {
 
+            if normalized == rule.prefix,
+               let standalone = rule.standalone {
+                return TranslationResult(
+                    text: standalone,
+                    method: .rule,
+                    rule: rule.prefix
+                )
+            }
+
+
             let prefix = rule.prefix + " "
 
             guard normalized.hasPrefix(prefix) else {
@@ -168,21 +233,167 @@ final class TranslationManager {
             )
 
             if let word = rule.vocabulary[remaining] {
+                let text = Self.normalize(rule.output + " " + word)
+                return TranslationResult(
+                    text: text, method: .rule, rule: rule.prefix
+                )
+            }
 
-                let text = rule.output + " " + word
+            // Only coordinate explicit "و" and only if every object is
+            // allowed by the SAME grammatical rule. Never guess missing words.
+            if rule.coordinate == true {
+                let parts = remaining.components(separatedBy: " و ")
+                if parts.count >= 2 && parts.count <= 4 {
+                    let values = parts.compactMap { rule.vocabulary[$0] }
+                    if values.count == parts.count {
+                        let text = Self.normalize(
+                            rule.output + " " + values.joined(separator: " و")
+                        )
+                        return TranslationResult(
+                            text: text, method: .rule, rule: rule.prefix
+                        )
+                    }
+                }
+            }
+        }
+
+
+
+        let destinations = [
+            ("انا", "أنا أريد الذهاب إلى"),
+            ("هو", "هو يريد الذهاب إلى"),
+            ("انت", "أنت تريد الذهاب إلى")
+        ]
+
+        for (subject, phrase) in destinations {
+            let prefix = subject + " رغبه "
+
+            guard normalized.hasPrefix(prefix) else {
+                continue
+            }
+
+            let remaining = String(
+                normalized.dropFirst(prefix.count)
+            )
+
+            if let destinationRule = rules.first(where: {
+                $0.prefix == subject + " رغبه ذهاب"
+            }),
+            let place = destinationRule.vocabulary[remaining] {
+
+                let proposal = phrase + " " + place
 
                 return TranslationResult(
-                    text: text,
-                    method: .rule,
-                    rule: rule.prefix
+                    text: "ترجمة مقترحة: " + proposal,
+                    method: .ambiguous,
+                    alternatives: [proposal],
+                    rule: "inferred_destination"
                 )
             }
         }
 
-        // 4. Unknown sequence
+        // Compact noun + adjective predications, with reviewed gender agreement.
+        let tokens = normalized.split(separator: " ").map(String.init)
+        if tokens.count == 2,
+           let noun = nounPredicates[tokens[0]],
+           let adjective = adjectives[tokens[1]] {
+            let descriptive = noun.gender == "f" ? adjective.f : adjective.m
+            return TranslationResult(
+                text: noun.text + " " + descriptive,
+                method: .rule, rule: "noun_adjective"
+            )
+        }
 
+        // An unambiguous word is still useful; do not imply a complete sentence.
+        if let word = standaloneWords[normalized] {
+            return TranslationResult(text: word, method: .rule, rule: "lexical")
+        }
+
+        let greetingPrefix = "السلام_عليكم "
+
+        if normalized.hasPrefix(greetingPrefix) {
+            let rest = String(
+                normalized.dropFirst(greetingPrefix.count)
+            )
+
+            let result = translate(gloss: rest, depth: depth + 1)
+
+            switch result.method {
+            case .exact, .rule:
+                return TranslationResult(
+                    text: "السلام عليكم، " + result.text,
+                    method: .rule
+                )
+
+            case .ambiguous:
+                return TranslationResult(
+                    text: original,
+                    method: .ambiguous,
+                    alternatives: result.alternatives?.map {
+                        "السلام عليكم، " + $0
+                    }
+                )
+
+            case .unknown:
+                break
+            }
+        }
+
+        // Explicit time adjuncts, applied only to an otherwise recognized
+        // subject-led generated clause. Do not infer past tense.
+        let times = ["الان": "الآن", "اليوم": "اليوم", "غدا": "غدًا"]
+        let subjectPrefixes = ["انا ", "هو ", "انت "]
+        for (rawTime, arabicTime) in times {
+            let suffix = " " + rawTime
+            let prefix = rawTime + " "
+            let rest: String
+            if normalized.hasSuffix(suffix) {
+                rest = String(normalized.dropLast(suffix.count))
+            } else if normalized.hasPrefix(prefix) {
+                rest = String(normalized.dropFirst(prefix.count))
+            } else {
+                continue
+            }
+            guard subjectPrefixes.contains(where: { rest.hasPrefix($0) }) else {
+                continue
+            }
+            let result = translate(gloss: rest, depth: depth + 1)
+            if result.method == .rule && !result.text.hasSuffix("؟") &&
+                !result.text.hasSuffix("…") {
+                return TranslationResult(
+                    text: result.text + " " + arabicTime,
+                    method: .rule, rule: "explicit_time"
+                )
+            }
+        }
+
+        // A yes/no question can be assembled only for a recognized
+        // subject-led rule, when the question marker is explicit.
+        let questionPrefix = "استفهام "
+        if normalized.hasPrefix(questionPrefix) {
+            let rest = String(normalized.dropFirst(questionPrefix.count))
+            if subjectPrefixes.contains(where: { rest.hasPrefix($0) }) {
+                let result = translate(gloss: rest, depth: depth + 1)
+                if result.method == .rule && !result.text.hasSuffix("؟") &&
+                    !result.text.hasSuffix("…") && !result.text.hasPrefix("هل ") {
+                    return TranslationResult(
+                        text: "هل " + result.text + "؟",
+                        method: .rule, rule: "explicit_question"
+                    )
+                }
+            }
+        }
+
+        // Display-only cleanup, NOT a translation. Context-dependent glosses
+        // retain their original labels because the intended meaning is unknown.
+        let readableGloss = tokens.map { token in
+            guard let entry = lexicon[token], !entry.contextual else {
+                return token
+            }
+            return entry.display
+        }.joined(separator: " ")
         return TranslationResult(
-            text: original,
+            text: readableGloss,
             method: .unknown
         )
     }
