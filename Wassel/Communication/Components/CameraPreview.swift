@@ -80,8 +80,7 @@ struct CameraPreview: UIViewRepresentable {
                 connection.automaticallyAdjustsVideoMirroring = false
                 connection.isVideoMirrored = isFrontCamera
             }
-            // Mirror the front preview only. Future AI frames need a separate,
-            // documented orientation and mirroring contract with the model.
+            // The front preview is mirrored independently of recognition frames.
         }
     }
 }
