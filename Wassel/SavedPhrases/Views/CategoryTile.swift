@@ -5,25 +5,29 @@ struct CategoryTile: View {
     let icon: String
     var height: CGFloat = 80
     var isSelected = false
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let iconColor = colorScheme == .dark ? Theme.accent : Theme.maroon
         VStack(spacing: 8) {
             symbol
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(iconColor)
                 .frame(height: 34)
             Text(title)
                 .font(.callout)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color(.label))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .frame(minHeight: height)
-        .card(interactive: true)
-        .overlay(RoundedRectangle(cornerRadius: 18)
-            .strokeBorder(Theme.accent, lineWidth: isSelected ? 2 : 0)
-            .allowsHitTesting(false))
+        .card()
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(iconColor, lineWidth: isSelected ? 2 : 0)
+                .allowsHitTesting(false)
+        }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -35,7 +39,7 @@ struct CategoryTile: View {
                 .overlay {
                     Image(systemName: "airplane")
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(Theme.surface)
+                        .foregroundStyle(Color(.systemBackground))
                 }
         case "doc.text":        // paperwork: page with quote marks
             VStack(spacing: 3) {

@@ -10,6 +10,9 @@ struct ConversationView: View {
     private let onNewRequest: () -> Void
     private let phraseStore: PhraseStore
     @State private var showsSaveSheet = false
+    @State private var didSavePhrase = false
+    @State private var showsSavedBanner = false
+    @State private var sentCount = 0
 
     init(
         request: String,
@@ -34,10 +37,15 @@ struct ConversationView: View {
                         RequestCard(
                             text: viewModel.request,
                             isSpeaking: viewModel.isSpeaking,
+                            isSaved: phraseStore.contains(viewModel.request),
                             onSave: {
                                 replyIsFocused = false
                                 viewModel.stopSpeech()
-                                showsSaveSheet = true
+                                if !phraseStore.remove(viewModel.request) {
+                                    showsSaveSheet = true
+                                } else {
+                                    showsSavedBanner = false
+                                }
                             },
                             onSpeak: viewModel.toggleRequestSpeech
                         )
@@ -68,8 +76,10 @@ struct ConversationView: View {
         }
         .background(CommunicationColors.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            newRequestButton
+            if !replyIsFocused { newRequestButton }
         }
+        .savedFeedback(isShown: $showsSavedBanner)
+        .sensoryFeedback(.impact, trigger: sentCount)
         .environment(\.layoutDirection, .rightToLeft)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -84,8 +94,13 @@ struct ConversationView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { viewModel.stopSpeech() }
         }
-        .sheet(isPresented: $showsSaveSheet) {
-            SavePhraseSheet(text: viewModel.request, store: phraseStore)
+        .sheet(isPresented: $showsSaveSheet, onDismiss: {
+            if didSavePhrase {
+                didSavePhrase = false
+                showsSavedBanner = true
+            }
+        }) {
+            SavePhraseSheet(text: viewModel.request, store: phraseStore) { didSavePhrase = true }
         }
         .alert("تنبيه", isPresented: Binding(
             get: { viewModel.notice != nil },
@@ -150,6 +165,7 @@ struct ConversationView: View {
             HStack {
                 Button {
                     viewModel.sendReply()
+                    sentCount += 1
                     replyIsFocused = false
                 } label: {
                     Image(systemName: "arrow.up")
@@ -175,9 +191,8 @@ struct ConversationView: View {
                     viewModel.toggleDictation()
                 } label: {
                     Image(systemName: viewModel.isDictating ? "stop.circle.fill" : "mic")
-                        .font(.system(size: 22))
-                        .foregroundStyle(viewModel.isDictating ? Color.red : CommunicationColors.primary)
-                        .frame(width: 44, height: 44)
+                        .foregroundStyle(viewModel.isDictating ? Color.red : Theme.accent)
+                        .conversationControlGlass()
                 }
                 .disabled(viewModel.isFinishing)
                 .accessibilityLabel(viewModel.isDictating ? "إيقاف الإملاء" : "إملاء الرد صوتيًا")
@@ -203,10 +218,7 @@ struct ConversationView: View {
                     viewModel.editReply()
                     replyIsFocused = true
                 } label: {
-                    Image(systemName: "square.and.pencil")
-                        .font(.system(size: 21))
-                        .foregroundStyle(CommunicationColors.primary)
-                        .frame(width: 44, height: 44)
+                    EditIcon(compact: true)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("تعديل الرد")

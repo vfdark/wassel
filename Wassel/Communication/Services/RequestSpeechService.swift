@@ -6,7 +6,7 @@ final class RequestSpeechService: NSObject, AVSpeechSynthesizerDelegate {
     var onSpeakingChange: ((Bool) -> Void)?
 
     private let synthesizer = AVSpeechSynthesizer()
-    private var isSpeaking = false
+    private var activeUtterance: AVSpeechUtterance?
 
     override init() {
         super.init()
@@ -15,7 +15,7 @@ final class RequestSpeechService: NSObject, AVSpeechSynthesizerDelegate {
 
     // Speech output does not require microphone permission.
     func toggleSpeech(for text: String) throws {
-        if isSpeaking {
+        if activeUtterance != nil {
             stop()
             return
         }
@@ -31,7 +31,7 @@ final class RequestSpeechService: NSObject, AVSpeechSynthesizerDelegate {
         utterance.voice = AVSpeechSynthesisVoice(language: "ar-SA")
             ?? AVSpeechSynthesisVoice(language: "ar")
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
-        isSpeaking = true
+        activeUtterance = utterance
         onSpeakingChange?(true)
         synthesizer.speak(utterance)
     }
@@ -42,33 +42,34 @@ final class RequestSpeechService: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     private func finishSpeaking() {
-        // A late delegate callback must not deactivate a new microphone session.
-        guard isSpeaking else { return }
-        isSpeaking = false
+        guard activeUtterance != nil else { return }
+        activeUtterance = nil
         onSpeakingChange?(false)
         try? AVAudioSession.sharedInstance().setActive(
             false, options: [.notifyOthersOnDeactivation]
         )
     }
 
-    // Delegate callbacks may arrive outside the main actor.
-    // Do not transfer the AVFoundation callback arguments into the Task.
+    // Use the reported utterance to finish playback. The synthesizer's speaking
+    // flag can still be true while it delivers a completion callback.
     nonisolated func speechSynthesizer(
         _ synthesizer: AVSpeechSynthesizer,
         didFinish utterance: AVSpeechUtterance
     ) {
-        Task { @MainActor [weak self] in
-            guard let self, !self.synthesizer.isSpeaking else { return }
-            self.finishSpeaking()
-        }
+        scheduleCompletion(for: ObjectIdentifier(utterance))
     }
 
     nonisolated func speechSynthesizer(
         _ synthesizer: AVSpeechSynthesizer,
         didCancel utterance: AVSpeechUtterance
     ) {
+        scheduleCompletion(for: ObjectIdentifier(utterance))
+    }
+
+    nonisolated private func scheduleCompletion(for utteranceID: ObjectIdentifier) {
         Task { @MainActor [weak self] in
-            guard let self, !self.synthesizer.isSpeaking else { return }
+            guard let self, let active = self.activeUtterance,
+                  ObjectIdentifier(active) == utteranceID else { return }
             self.finishSpeaking()
         }
     }

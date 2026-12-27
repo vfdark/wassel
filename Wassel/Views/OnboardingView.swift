@@ -2,6 +2,7 @@ import SwiftUI
 
 struct OnboardingView: View {
     let onComplete: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var currentPage: Int? = 0
 
@@ -23,7 +24,7 @@ struct OnboardingView: View {
                         .contentShape(Rectangle())
                 }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(colorScheme == .dark ? Theme.accent : Theme.maroon)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 32)
 

@@ -3,17 +3,22 @@ import SwiftUI
 struct SavePhraseSheet: View {
     @State private var vm: SavePhraseViewModel
     @State private var showAll = false
+    private let onSaved: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
+    @ScaledMetric(relativeTo: .title) private var titleSize = 30.0
+    @ScaledMetric(relativeTo: .title2) private var categoryTitleSize = 26.0
     @Environment(\.dismiss) private var dismiss
 
-    init(text: String, store: PhraseStore) {
+    init(text: String, store: PhraseStore, onSaved: @escaping () -> Void = {}) {
+        self.onSaved = onSaved
         _vm = State(initialValue: SavePhraseViewModel(text: text, store: store))
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                Text("حفظ العبارة").font(.title.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Text("حفظ العبارة").font(.system(size: titleSize, weight: legibilityWeight == .bold ? .bold : .semibold)).accessibilityAddTraits(.isHeader)
 
                 SelectableText(text: vm.text, style: .title2, alignment: .center)
                     .padding(12)
@@ -21,7 +26,7 @@ struct SavePhraseSheet: View {
                     .card(radius: 16)
 
                 Text("اختر تصنيفا")
-                    .font(.title2)
+                    .font(.system(size: categoryTitleSize, weight: legibilityWeight == .bold ? .bold : .regular))
                     .accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -37,17 +42,19 @@ struct SavePhraseSheet: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .sensoryFeedback(.selection, trigger: vm.selected)
 
                 Button {
+                    guard vm.canSave else { return }
                     vm.save()
+                    onSaved()
                     dismiss()
                 } label: {
                     Text("حفظ")
-                        .font(.title2.weight(.semibold))
+                        .font(.system(size: titleSize, weight: legibilityWeight == .bold ? .bold : .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 54)
-                        .communicationGlass(in: RoundedRectangle(cornerRadius: 14),
-                                            tint: Theme.maroon, interactive: true)
+                        .background(Theme.maroon, in: RoundedRectangle(cornerRadius: 14))
                 }
                 .buttonStyle(.plain)
                 .opacity(vm.canSave ? 1 : 0.55)

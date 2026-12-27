@@ -9,6 +9,8 @@ struct CameraTranslationView: View {
     @State private var notice: String?
     @State private var phraseStore = PhraseStore()
     @State private var phraseToSave: String?
+    @State private var didSavePhrase = false
+    @State private var showsSavedBanner = false
     @State private var destination: Destination?
 
     private enum Destination: Identifiable, Hashable {
@@ -44,13 +46,18 @@ struct CameraTranslationView: View {
                     .padding(.bottom, 18)
                 TranslationPanel(
                     text: requestText,
+                    isSaved: phraseStore.contains(viewModel.recognizedText),
                     onConfirm: {
                         guard viewModel.canConfirm else { return }
                         destination = .conversation(viewModel.recognizedText)
                     },
                     onSave: {
                         guard viewModel.canConfirm else { return }
-                        phraseToSave = viewModel.recognizedText
+                        if !phraseStore.remove(viewModel.recognizedText) {
+                            phraseToSave = viewModel.recognizedText
+                        } else {
+                            showsSavedBanner = false
+                        }
                     },
                     onReset: {
                         viewModel.resetRequest(
@@ -64,6 +71,7 @@ struct CameraTranslationView: View {
             .padding(.top, 8)
             .padding(.bottom, 12)
         }
+        .savedFeedback(isShown: $showsSavedBanner)
         .onAppear {
             if canRunCamera { viewModel.activateCamera() }
         }
@@ -89,15 +97,20 @@ struct CameraTranslationView: View {
                     viewModel.beginNewRequest()
                 })
             case .savedPhrases:
-                SavedPhrasesView(store: phraseStore)
+                SavedPhrasesView(store: phraseStore, onNewRequest: viewModel.beginNewRequest)
             }
         }
         .sheet(isPresented: Binding(
             get: { phraseToSave != nil },
             set: { if !$0 { phraseToSave = nil } }
-        )) {
+        ), onDismiss: {
+            if didSavePhrase {
+                didSavePhrase = false
+                showsSavedBanner = true
+            }
+        }) {
             if let phraseToSave {
-                SavePhraseSheet(text: phraseToSave, store: phraseStore)
+                SavePhraseSheet(text: phraseToSave, store: phraseStore) { didSavePhrase = true }
             }
         }
         .alert("تجربة الواجهة", isPresented: Binding(
