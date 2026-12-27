@@ -7,6 +7,7 @@ struct SavedPhrasesView: View {
     private let onNewRequest: () -> Void
     @State private var openedPhrase: Phrase?
     @State private var returnsToCamera = false
+    @State private var showsDeleteError = false
     @State private var phraseToDelete: Phrase?
     @State private var vm: SavedPhrasesViewModel
 
@@ -19,6 +20,12 @@ struct SavedPhrasesView: View {
         VStack(spacing: 16) {
             Header(title: "المحفوظات",
                    onEdit: vm.isEmpty ? nil : { vm.isEditing.toggle() })
+            if vm.store.isReadOnly {
+                Text("تعذّر فتح التخزين. المحفوظات القديمة متاحة للقراءة فقط.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 20)
+            }
             if vm.isEmpty { emptyState } else { content }
         }
         .background(Theme.background.ignoresSafeArea())
@@ -45,10 +52,15 @@ struct SavedPhrasesView: View {
             get: { phraseToDelete != nil },
             set: { if !$0 { phraseToDelete = nil } }
         ), presenting: phraseToDelete) { phrase in
-            Button("حذف", role: .destructive) { vm.delete(phrase) }
+            Button("حذف", role: .destructive) {
+                do { try vm.delete(phrase) } catch { showsDeleteError = true }
+            }
             Button("إلغاء", role: .cancel) {}
         } message: { phrase in
             Text(phrase.text)
+        }
+        .alert("تعذّر حذف العبارة", isPresented: $showsDeleteError) {
+            Button("حسنًا", role: .cancel) {}
         }
     }
 
@@ -157,18 +169,18 @@ struct SavedPhrasesView: View {
 
 #Preview("Empty") {
     NavigationStack {
-        SavedPhrasesView(store: PhraseStore(key: "previewEmpty"))
+        SavedPhrasesView(store: PhraseStore(inMemory: true))
     }
 }
 
 #Preview("With phrases") {
-    let store = PhraseStore(key: "previewFilled")
-    store.add("هل تمر الحافلة من هنا؟", to: .transport)
-    store.add("عندي موعد اليوم", to: .health)
-    store.add("أريد قهوتي باردة", to: .cafe)
-    store.add("كيف أستخدم هذا الجهاز؟", to: .sport)
-    store.add("أريد قائمة الطعام", to: .restaurant)
-    store.add("أريد قهوة بدون سكر", to: .cafe)
+    let store = PhraseStore(inMemory: true)
+    try? store.add("هل تمر الحافلة من هنا؟", to: .transport)
+    try? store.add("عندي موعد اليوم", to: .health)
+    try? store.add("أريد قهوتي باردة", to: .cafe)
+    try? store.add("كيف أستخدم هذا الجهاز؟", to: .sport)
+    try? store.add("أريد قائمة الطعام", to: .restaurant)
+    try? store.add("أريد قهوة بدون سكر", to: .cafe)
     return NavigationStack {
         SavedPhrasesView(store: store)
     }

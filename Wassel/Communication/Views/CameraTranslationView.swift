@@ -7,7 +7,7 @@ struct CameraTranslationView: View {
     @StateObject private var viewModel: CameraTranslationViewModel
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     @State private var notice: String?
-    @State private var phraseStore = PhraseStore()
+    private let phraseStore: PhraseStore
     @State private var phraseToSave: String?
     @State private var didSavePhrase = false
     @State private var showsSavedBanner = false
@@ -29,7 +29,8 @@ struct CameraTranslationView: View {
     }
 
     // Production starts empty. Preview and DEBUG builds can inject sample text.
-    init(initialText: String = "") {
+    init(initialText: String = "", phraseStore: PhraseStore) {
+        self.phraseStore = phraseStore
         _viewModel = StateObject(wrappedValue:
             CameraTranslationViewModel(initialText: initialText)
         )
@@ -53,10 +54,14 @@ struct CameraTranslationView: View {
                     },
                     onSave: {
                         guard viewModel.canConfirm else { return }
-                        if !phraseStore.remove(viewModel.recognizedText) {
-                            phraseToSave = viewModel.recognizedText
-                        } else {
-                            showsSavedBanner = false
+                        do {
+                            if try phraseStore.remove(viewModel.recognizedText) {
+                                showsSavedBanner = false
+                            } else {
+                                phraseToSave = viewModel.recognizedText
+                            }
+                        } catch {
+                            notice = "تعذّر إلغاء حفظ العبارة. حاولي مرة أخرى."
                         }
                     },
                     onReset: {
@@ -294,6 +299,6 @@ struct CameraTranslationView: View {
 }
 
 #Preview("Interactive text controls") {
-    CameraTranslationView(initialText: "أريد قهوة سوداء بدون سكر")
+    CameraTranslationView(initialText: "أريد قهوة سوداء بدون سكر", phraseStore: PhraseStore(inMemory: true))
         .environment(\.layoutDirection, .rightToLeft)
 }

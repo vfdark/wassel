@@ -3,6 +3,7 @@ import SwiftUI
 struct SavePhraseSheet: View {
     @State private var vm: SavePhraseViewModel
     @State private var showAll = false
+    @State private var showsSaveError = false
     private let onSaved: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.legibilityWeight) private var legibilityWeight
@@ -46,9 +47,13 @@ struct SavePhraseSheet: View {
 
                 Button {
                     guard vm.canSave else { return }
-                    vm.save()
-                    onSaved()
-                    dismiss()
+                    do {
+                        try vm.save()
+                        onSaved()
+                        dismiss()
+                    } catch {
+                        showsSaveError = true
+                    }
                 } label: {
                     Text("حفظ")
                         .font(.system(size: titleSize, weight: legibilityWeight == .bold ? .bold : .semibold))
@@ -67,6 +72,11 @@ struct SavePhraseSheet: View {
         .background(Theme.background.ignoresSafeArea())
         .environment(\.layoutDirection, .rightToLeft)
         .tint(Theme.maroon)
+        .alert("تعذّر حفظ العبارة", isPresented: $showsSaveError) {
+            Button("حسنًا", role: .cancel) {}
+        } message: {
+            Text("حاولي مرة أخرى. محفوظاتك الحالية ما تغيّرت.")
+        }
         .presentationDetents([.height(620), .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(40)
@@ -84,6 +94,6 @@ struct SavePhraseSheet: View {
         .ignoresSafeArea()
         .sheet(isPresented: .constant(true)) {
             SavePhraseSheet(text: "أريد قهوة سوداء بدون سكر",
-                            store: PhraseStore(key: "previewSheet"))
+                            store: PhraseStore(inMemory: true))
         }
 }

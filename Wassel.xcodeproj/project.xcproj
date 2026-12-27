@@ -48,6 +48,7 @@
         },
       ],
       "build-settings": {
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "97CG743R5B",
@@ -55,6 +56,7 @@
         "ENABLE_PREVIEWS": "YES",
         "ENABLE_USER_SELECTED_FILES": "readonly",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_KEY_CFBundleDisplayName": "وصل",
         "INFOPLIST_KEY_NSCameraUsageDescription": "نستخدم الكاميرا لالتقاط إشاراتك وتحويلها إلى نص يساعدك على التواصل.",
         "INFOPLIST_KEY_NSMicrophoneUsageDescription": "نستخدم الميكروفون عند ضغطك على زر الإملاء لكتابة الرد بصوتك.",
         "INFOPLIST_KEY_NSSpeechRecognitionUsageDescription": "نحوّل كلامك إلى نص في خانة الرد، وقد يُرسل الصوت إلى Apple للتعرّف على الكلام.",

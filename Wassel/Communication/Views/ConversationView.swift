@@ -41,10 +41,14 @@ struct ConversationView: View {
                             onSave: {
                                 replyIsFocused = false
                                 viewModel.stopSpeech()
-                                if !phraseStore.remove(viewModel.request) {
-                                    showsSaveSheet = true
-                                } else {
-                                    showsSavedBanner = false
+                                do {
+                                    if try phraseStore.remove(viewModel.request) {
+                                        showsSavedBanner = false
+                                    } else {
+                                        showsSaveSheet = true
+                                    }
+                                } catch {
+                                    viewModel.notice = "تعذّر إلغاء حفظ العبارة. حاولي مرة أخرى."
                                 }
                             },
                             onSpeak: viewModel.toggleRequestSpeech
@@ -267,13 +271,13 @@ struct ConversationView: View {
 }
 
 #Preview("Compose a reply") {
-    ConversationView(request: "أريد قهوة سوداء بدون سكر", phraseStore: PhraseStore(key: "previewConversation"))
+    ConversationView(request: "أريد قهوة سوداء بدون سكر", phraseStore: PhraseStore(inMemory: true))
 }
 
 #Preview("Received reply") {
     ConversationView(
         request: "أريد قهوة سوداء بدون سكر",
         initialReply: "أكيد، تفضّل.",
-        phraseStore: PhraseStore(key: "previewConversation")
+        phraseStore: PhraseStore(inMemory: true)
     )
 }

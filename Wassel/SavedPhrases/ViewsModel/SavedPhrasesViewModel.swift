@@ -23,8 +23,8 @@ final class SavedPhrasesViewModel {
         }
     }
 
-    func delete(_ phrase: Phrase) {
-        store.delete(phrase)
+    func delete(_ phrase: Phrase) throws {
+        try store.delete(phrase)
         if let selected, !stripCategories.contains(selected) {
             self.selected = nil
         }
