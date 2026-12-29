@@ -54,7 +54,17 @@ final class CameraTranslationViewModel: ObservableObject {
             .store(in: &subscriptions)
         recognition.$initializationFailed.sink { [weak self] in self?.recognitionFailed = $0 }
             .store(in: &subscriptions)
-        recognition.$hasHands.removeDuplicates().sink { [weak self] in self?.handsInView = $0 }
+        // Ignore brief tracking gaps so the capture message does not flicker.
+        recognition.$hasHands
+            .removeDuplicates()
+            .map { visible -> AnyPublisher<Bool, Never> in
+                visible
+                    ? Just(true).eraseToAnyPublisher()
+                    : Just(false).delay(for: .seconds(1), scheduler: DispatchQueue.main).eraseToAnyPublisher()
+            }
+            .switchToLatest()
+            .removeDuplicates()
+            .sink { [weak self] in self?.handsInView = $0 }
             .store(in: &subscriptions)
     }
 
