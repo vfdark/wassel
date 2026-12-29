@@ -24,6 +24,7 @@ final class CameraTranslationViewModel: ObservableObject {
     @Published private(set) var suggestedSigns: [String] = []
     @Published private(set) var recognitionIsReady = false
     @Published private(set) var recognitionFailed = false
+    @Published private(set) var handsAreVisible = false
     @Published private(set) var isApplyingPrediction = false
     @Published private(set) var cameraStatus: CameraStatus = .idle
     @Published private(set) var isFrontCamera = true
@@ -47,6 +48,18 @@ final class CameraTranslationViewModel: ObservableObject {
         recognition.$recognizedWords.sink { [weak self] in self?.predictedSigns = $0 }
             .store(in: &subscriptions)
         recognition.$suggestions.sink { [weak self] in self?.suggestedSigns = $0 }
+            .store(in: &subscriptions)
+        // Ignore brief tracking gaps so the capture message does not flicker.
+        recognition.$hasHands
+            .removeDuplicates()
+            .map { visible -> AnyPublisher<Bool, Never> in
+                visible
+                    ? Just(true).eraseToAnyPublisher()
+                    : Just(false).delay(for: .seconds(1), scheduler: DispatchQueue.main).eraseToAnyPublisher()
+            }
+            .switchToLatest()
+            .removeDuplicates()
+            .sink { [weak self] in self?.handsAreVisible = $0 }
             .store(in: &subscriptions)
         recognition.$isReady.sink { [weak self] in self?.recognitionIsReady = $0 }
             .store(in: &subscriptions)

@@ -220,15 +220,28 @@ struct CameraTranslationView: View {
                     recognitionHint("تعذّر تشغيل موديل الإشارة", icon: "exclamationmark.triangle")
                 } else if !viewModel.recognitionIsReady {
                     recognitionHint("جارٍ تجهيز التعرّف على الإشارة", icon: "hand.raised")
-                } else if !viewModel.predictedSigns.isEmpty {
-                    recognitionSuggestions
                 } else {
-                    recognitionHint("ضع يديك بوضوح أمام الكاميرا", icon: "hand.raised")
+                    // Capture runs the whole time the camera is open, so always say so.
+                    VStack(spacing: 8) {
+                        capturingHint
+                        if !viewModel.predictedSigns.isEmpty {
+                            recognitionSuggestions
+                        }
+                    }
                 }
             }
         }
         // Reserve space so the panel does not jump when Undo appears.
         .frame(minHeight: 48)
+    }
+
+    private var capturingHint: some View {
+        recognitionHint(
+            viewModel.handsAreVisible
+                ? "جارٍ التقاط الإشارة…"
+                : "جارٍ الالتقاط… ضع يديك بوضوح أمام الكاميرا",
+            icon: "record.circle"
+        )
     }
 
     private var recognitionSuggestions: some View {

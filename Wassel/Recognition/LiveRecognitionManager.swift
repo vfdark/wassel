@@ -153,6 +153,7 @@ nonisolated final class LiveRecognitionManager: ObservableObject, @unchecked Sen
         processingQueue.async {
             self.isProcessing = active
             self.invalidatePendingFrames()
+            if !active { DispatchQueue.main.async { self.hasHands = false } }
         }
     }
 
@@ -267,7 +268,8 @@ nonisolated final class LiveRecognitionManager: ObservableObject, @unchecked Sen
             return
         }
 
-        let snapshot = samples
+        // Body position is normalized from the first frame, so it must contain a body.
+        let snapshot = Array(samples.drop { !$0.frame.hasBody })
         let currentGeneration = generation
 
         let now = ProcessInfo.processInfo.systemUptime
@@ -309,7 +311,9 @@ nonisolated final class LiveRecognitionManager: ObservableObject, @unchecked Sen
 
         guard recentHasHands && recentHasBody else {
 
-            samples.removeAll()
+            // Keep capturing: retain the last second so the start of the next
+            // sign is included, and drop older frames from the previous sign.
+            samples.removeAll { $0.timestamp < last.timestamp - 1 }
 
             publishStatus("Waiting for hands...")
 
