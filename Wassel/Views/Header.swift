@@ -26,11 +26,7 @@ struct Header: View {
                 Spacer()
                 if let onEdit {
                     Button(action: onEdit) {
-                        Image(systemName: "pencil.and.outline")
-                            .font(.system(size: 26, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 44, height: 44)
-                            .communicationGlass(in: Circle(), fallback: Theme.surface, interactive: true)
+                        EditIcon()
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("تعديل المحفوظات")
@@ -39,6 +35,20 @@ struct Header: View {
         }
         .padding(.horizontal, 20)
         .padding(.top, 8)
+    }
+}
+
+struct EditIcon: View {
+    var compact = false
+
+    var body: some View {
+        Image(systemName: "pencil.and.outline")
+            .font(.system(size: compact ? 18 : 26, weight: .medium))
+            .foregroundStyle(Theme.accent)
+            .frame(width: compact ? 32 : 44, height: compact ? 32 : 44)
+            .communicationGlass(in: Circle(), fallback: Theme.surface, interactive: true)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 }
 

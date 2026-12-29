@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RequestCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: String
     let isSpeaking: Bool
     var isSaved: Bool = false
@@ -12,25 +13,26 @@ struct RequestCard: View {
             HStack(spacing: 0) {
                 Button(action: onSave) {
                     Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 44, height: 44)
+                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                        .foregroundStyle(Theme.accent)
+                        .conversationControlGlass()
                 }
-                .accessibilityLabel(isSaved ? "تم حفظ الطلب" : "حفظ الطلب")
+                .accessibilityLabel(isSaved ? "إلغاء حفظ الطلب" : "حفظ الطلب")
+                .accessibilityAddTraits(isSaved ? .isSelected : [])
 
                 Button(action: onSpeak) {
                     Image(systemName: isSpeaking ? "stop.fill" : "speaker.wave.2")
-                        .frame(width: 44, height: 44)
+                        .foregroundStyle(Theme.accent)
+                        .conversationControlGlass()
                 }
                 .accessibilityLabel(isSpeaking ? "إيقاف نطق الطلب" : "نطق الطلب")
                 Spacer()
             }
             // Match the approved top-left card actions independently of RTL.
             .environment(\.layoutDirection, .leftToRight)
-            .font(.system(size: 22))
-            .foregroundStyle(CommunicationColors.primary)
             .buttonStyle(.plain)
 
-            SelectableText(text: text, style: .title2, weight: .semibold)
+            SelectableText(text: text, style: .title2, weight: .semibold, alignment: .center)
                 .frame(maxWidth: .infinity, minHeight: 155, alignment: .center)
                 .padding(.horizontal, 10)
                 .padding(.bottom, 16)

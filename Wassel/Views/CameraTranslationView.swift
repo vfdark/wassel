@@ -7,11 +7,11 @@ struct CameraTranslationView: View {
     @StateObject private var viewModel: CameraTranslationViewModel
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     @State private var notice: String?
-    @State private var phraseStore = PhraseStore()
+    private let phraseStore: PhraseStore
     @State private var phraseToSave: String?
+    @State private var didSavePhrase = false
+    @State private var showsSavedBanner = false
     @State private var destination: Destination?
-    @State private var didSave = false
-    @State private var showSavedBanner = false
 
     private enum Destination: Identifiable, Hashable {
         case conversation(String)
@@ -29,7 +29,8 @@ struct CameraTranslationView: View {
     }
 
     // Production starts empty. Preview and DEBUG builds can inject sample text.
-    init(initialText: String = "") {
+    init(initialText: String = "", phraseStore: PhraseStore) {
+        self.phraseStore = phraseStore
         _viewModel = StateObject(wrappedValue:
             CameraTranslationViewModel(initialText: initialText)
         )
@@ -46,13 +47,22 @@ struct CameraTranslationView: View {
                     .padding(.bottom, 18)
                 TranslationPanel(
                     text: requestText,
+                    isSaved: phraseStore.contains(viewModel.recognizedText),
                     onConfirm: {
                         guard viewModel.canConfirm else { return }
                         destination = .conversation(viewModel.recognizedText)
                     },
                     onSave: {
                         guard viewModel.canConfirm else { return }
-                        phraseToSave = viewModel.recognizedText
+                        do {
+                            if try phraseStore.remove(viewModel.recognizedText) {
+                                showsSavedBanner = false
+                            } else {
+                                phraseToSave = viewModel.recognizedText
+                            }
+                        } catch {
+                            notice = "تعذّر إلغاء حفظ العبارة. حاولي مرة أخرى."
+                        }
                     },
                     onReset: {
                         viewModel.resetRequest(
@@ -66,7 +76,7 @@ struct CameraTranslationView: View {
             .padding(.top, 8)
             .padding(.bottom, 12)
         }
-        .savedFeedback(isShown: $showSavedBanner)
+        .savedFeedback(isShown: $showsSavedBanner)
         .onAppear {
             if canRunCamera { viewModel.activateCamera() }
         }
@@ -92,22 +102,20 @@ struct CameraTranslationView: View {
                     viewModel.beginNewRequest()
                 })
             case .savedPhrases:
-                SavedPhrasesView(store: phraseStore)
+                SavedPhrasesView(store: phraseStore, onNewRequest: viewModel.beginNewRequest)
             }
         }
         .sheet(isPresented: Binding(
             get: { phraseToSave != nil },
             set: { if !$0 { phraseToSave = nil } }
         ), onDismiss: {
-            // Show the alert after the sheet closes, so the user can see it.
-            if didSave {
-                didSave = false
-                showSavedBanner = true
+            if didSavePhrase {
+                didSavePhrase = false
+                showsSavedBanner = true
             }
         }) {
             if let phraseToSave {
-                SavePhraseSheet(text: phraseToSave, store: phraseStore,
-                                onSaved: { didSave = true })
+                SavePhraseSheet(text: phraseToSave, store: phraseStore) { didSavePhrase = true }
             }
         }
         .alert("تجربة الواجهة", isPresented: Binding(
@@ -207,18 +215,65 @@ struct CameraTranslationView: View {
         ZStack {
             if viewModel.canUndoReset {
                 ResetUndoBanner(onUndo: viewModel.undoReset)
-            } else {
-                Label("ضع يديك بوضوح أمام الكاميرا", systemImage: "hand.raised")
-                    .font(.caption)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(CommunicationColors.primary, in: Capsule())
-                    .shadow(color: .black.opacity(0.12), radius: 3, x: 0, y: 2)
+            } else if viewModel.cameraStatus == .running && !viewModel.isSwitchingCamera {
+                if viewModel.recognitionFailed {
+                    recognitionHint("تعذّر تشغيل موديل الإشارة", icon: "exclamationmark.triangle")
+                } else if !viewModel.recognitionIsReady {
+                    recognitionHint("جارٍ تجهيز التعرّف على الإشارة", icon: "hand.raised")
+                } else if !viewModel.predictedSigns.isEmpty {
+                    recognitionSuggestions
+                } else {
+                    recognitionHint("ضع يديك بوضوح أمام الكاميرا", icon: "hand.raised")
+                }
             }
         }
         // Reserve space so the panel does not jump when Undo appears.
         .frame(minHeight: 48)
+    }
+
+    private var recognitionSuggestions: some View {
+        let prediction = viewModel.predictedSigns
+        return VStack(alignment: .leading, spacing: 4) {
+            Button {
+                viewModel.applySigns(prediction)
+            } label: {
+                Label(prediction.joined(separator: " ").replacingOccurrences(of: "_", with: " "),
+                      systemImage: "plus.circle")
+                    .frame(minHeight: 44)
+            }
+            .accessibilityHint("إضافة الإشارات المتعرّف عليها إلى الطلب")
+
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(viewModel.suggestedSigns, id: \.self) { sign in
+                        Button {
+                            viewModel.applySigns([sign])
+                        } label: {
+                            Text(sign.replacingOccurrences(of: "_", with: " "))
+                                .padding(.horizontal, 10)
+                                .frame(minHeight: 44)
+                        }
+                        .accessibilityHint("إضافة هذه الإشارة إلى الطلب")
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+        }
+        .font(.subheadline)
+        .foregroundStyle(.white)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .communicationGlass(in: RoundedRectangle(cornerRadius: 16), tint: CommunicationColors.primary)
+    }
+
+    private func recognitionHint(_ text: String, icon: String) -> some View {
+        Label(text, systemImage: icon)
+            .font(.caption)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(CommunicationColors.primary, in: Capsule())
+            .shadow(color: .black.opacity(0.12), radius: 3, x: 0, y: 2)
     }
 
     private func roundButton(
@@ -244,6 +299,6 @@ struct CameraTranslationView: View {
 }
 
 #Preview("Interactive text controls") {
-    CameraTranslationView(initialText: "أريد قهوة سوداء بدون سكر")
+    CameraTranslationView(initialText: "أريد قهوة سوداء بدون سكر", phraseStore: PhraseStore(inMemory: true))
         .environment(\.layoutDirection, .rightToLeft)
 }

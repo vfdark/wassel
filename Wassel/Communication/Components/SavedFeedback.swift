@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SavedFeedback: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var isShown: Bool
     var message: String
 
@@ -17,15 +18,15 @@ struct SavedFeedback: ViewModifier {
                             tint: CommunicationColors.primary,
                             interactive: false
                         )
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .transition(reduceMotion ? .identity : .move(edge: .top).combined(with: .opacity))
                         .task {
                             AccessibilityNotification.Announcement(message).post()
                             try? await Task.sleep(for: .seconds(2))
-                            isShown = false
+                            if !Task.isCancelled { isShown = false }
                         }
                 }
             }
-            .animation(.spring, value: isShown)
+            .animation(reduceMotion ? nil : .spring, value: isShown)
             .sensoryFeedback(.success, trigger: isShown) { _, shown in shown }
     }
 }

@@ -10,9 +10,8 @@ struct ConversationView: View {
     private let onNewRequest: () -> Void
     private let phraseStore: PhraseStore
     @State private var showsSaveSheet = false
-    @State private var didSave = false
-    @State private var isSaved = false
-    @State private var showSavedBanner = false
+    @State private var didSavePhrase = false
+    @State private var showsSavedBanner = false
     @State private var sentCount = 0
 
     init(
@@ -38,11 +37,19 @@ struct ConversationView: View {
                         RequestCard(
                             text: viewModel.request,
                             isSpeaking: viewModel.isSpeaking,
-                            isSaved: isSaved,
+                            isSaved: phraseStore.contains(viewModel.request),
                             onSave: {
                                 replyIsFocused = false
                                 viewModel.stopSpeech()
-                                showsSaveSheet = true
+                                do {
+                                    if try phraseStore.remove(viewModel.request) {
+                                        showsSavedBanner = false
+                                    } else {
+                                        showsSaveSheet = true
+                                    }
+                                } catch {
+                                    viewModel.notice = "تعذّر إلغاء حفظ العبارة. حاولي مرة أخرى."
+                                }
                             },
                             onSpeak: viewModel.toggleRequestSpeech
                         )
@@ -73,12 +80,9 @@ struct ConversationView: View {
         }
         .background(CommunicationColors.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            // Hide while typing so the button doesn't ride up with the keyboard.
-            if !replyIsFocused {
-                newRequestButton
-            }
+            if !replyIsFocused { newRequestButton }
         }
-        .savedFeedback(isShown: $showSavedBanner)
+        .savedFeedback(isShown: $showsSavedBanner)
         .sensoryFeedback(.impact, trigger: sentCount)
         .environment(\.layoutDirection, .rightToLeft)
         .toolbar {
@@ -95,15 +99,12 @@ struct ConversationView: View {
             if phase == .background { viewModel.stopSpeech() }
         }
         .sheet(isPresented: $showsSaveSheet, onDismiss: {
-            // Show the alert after the sheet closes, so the user can see it.
-            if didSave {
-                didSave = false
-                isSaved = true
-                showSavedBanner = true
+            if didSavePhrase {
+                didSavePhrase = false
+                showsSavedBanner = true
             }
         }) {
-            SavePhraseSheet(text: viewModel.request, store: phraseStore,
-                            onSaved: { didSave = true })
+            SavePhraseSheet(text: viewModel.request, store: phraseStore) { didSavePhrase = true }
         }
         .alert("تنبيه", isPresented: Binding(
             get: { viewModel.notice != nil },
@@ -194,9 +195,8 @@ struct ConversationView: View {
                     viewModel.toggleDictation()
                 } label: {
                     Image(systemName: viewModel.isDictating ? "stop.circle.fill" : "mic")
-                        .font(.system(size: 22))
-                        .foregroundStyle(viewModel.isDictating ? Color.red : CommunicationColors.primary)
-                        .frame(width: 44, height: 44)
+                        .foregroundStyle(viewModel.isDictating ? Color.red : Theme.accent)
+                        .conversationControlGlass()
                 }
                 .disabled(viewModel.isFinishing)
                 .accessibilityLabel(viewModel.isDictating ? "إيقاف الإملاء" : "إملاء الرد صوتيًا")
@@ -222,10 +222,7 @@ struct ConversationView: View {
                     viewModel.editReply()
                     replyIsFocused = true
                 } label: {
-                    Image(systemName: "square.and.pencil")
-                        .font(.system(size: 21))
-                        .foregroundStyle(CommunicationColors.primary)
-                        .frame(width: 44, height: 44)
+                    EditIcon(compact: true)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("تعديل الرد")
@@ -274,13 +271,13 @@ struct ConversationView: View {
 }
 
 #Preview("Compose a reply") {
-    ConversationView(request: "أريد قهوة سوداء بدون سكر", phraseStore: PhraseStore(key: "previewConversation"))
+    ConversationView(request: "أريد قهوة سوداء بدون سكر", phraseStore: PhraseStore(inMemory: true))
 }
 
 #Preview("Received reply") {
     ConversationView(
         request: "أريد قهوة سوداء بدون سكر",
         initialReply: "أكيد، تفضّل.",
-        phraseStore: PhraseStore(key: "previewConversation")
+        phraseStore: PhraseStore(inMemory: true)
     )
 }

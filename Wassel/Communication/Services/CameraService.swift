@@ -8,11 +8,34 @@ nonisolated final class CameraService: @unchecked Sendable {
     let session = AVCaptureSession()
 
     private let sessionQueue = DispatchQueue(label: "wassel.camera.session")
+    private let frameDelegate: FrameDelegate
+    private let frameQueue = DispatchQueue(label: "wassel.camera.frames", qos: .userInitiated)
+    private let videoOutput = AVCaptureVideoDataOutput()
+    private var captureRotation: AVCaptureDevice.RotationCoordinator?
+    private var rotationObservation: NSKeyValueObservation?
     private var currentInput: AVCaptureDeviceInput?
+
+    init(onFrame: @escaping @Sendable (CMSampleBuffer) -> Void) {
+        frameDelegate = FrameDelegate(onFrame: onFrame)
+    }
+
+    private final class FrameDelegate: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+        let onFrame: @Sendable (CMSampleBuffer) -> Void
+
+        init(onFrame: @escaping @Sendable (CMSampleBuffer) -> Void) {
+            self.onFrame = onFrame
+        }
+
+        func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
+                           from connection: AVCaptureConnection) {
+            onFrame(sampleBuffer)
+        }
+    }
 
     enum CameraError: LocalizedError {
         case unavailable
         case cannotAddInput
+        case cannotAddOutput
         case failedToStart
 
         var errorDescription: String? {
@@ -21,6 +44,8 @@ nonisolated final class CameraService: @unchecked Sendable {
                 return "الكاميرا غير متاحة. جرّبي التطبيق على iPhone حقيقي."
             case .cannotAddInput:
                 return "تعذّر إعداد الكاميرا."
+            case .cannotAddOutput:
+                return "تعذّر إعداد إطارات الكاميرا للتعرّف على الإشارة."
             case .failedToStart:
                 return "تعذّر تشغيل الكاميرا. حاولي مرة أخرى."
             }
@@ -95,6 +120,7 @@ nonisolated final class CameraService: @unchecked Sendable {
                     if session.canAddInput(replacement) {
                         session.addInput(replacement)
                         currentInput = replacement
+                        configureRecognitionConnection()
                         session.commitConfiguration()
                         continuation.resume(returning: target == .front)
                     } else {
@@ -102,6 +128,7 @@ nonisolated final class CameraService: @unchecked Sendable {
                         if session.canAddInput(previousInput) {
                             session.addInput(previousInput)
                             currentInput = previousInput
+                            configureRecognitionConnection()
                         } else {
                             currentInput = nil
                         }
@@ -133,8 +160,48 @@ nonisolated final class CameraService: @unchecked Sendable {
             throw CameraError.cannotAddInput
         }
         session.addInput(input)
+        videoOutput.alwaysDiscardsLateVideoFrames = true
+        videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        videoOutput.setSampleBufferDelegate(frameDelegate, queue: frameQueue)
+        if !session.outputs.contains(videoOutput) {
+            guard session.canAddOutput(videoOutput) else {
+                session.removeInput(input)
+                throw CameraError.cannotAddOutput
+            }
+            session.addOutput(videoOutput)
+        }
         currentInput = input
-        // No audio input or recording output is added in this step.
+        configureRecognitionConnection()
+    }
+
+    private func configureRecognitionConnection() {
+        guard let device = currentInput?.device,
+              let connection = videoOutput.connection(with: .video) else { return }
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+        captureRotation = coordinator
+        rotationObservation = coordinator.observe(\.videoRotationAngleForHorizonLevelCapture) {
+            [weak self] _, _ in
+            guard let self else { return }
+            self.sessionQueue.async { [weak self] in self?.updateRecognitionRotation() }
+        }
+        updateRecognitionRotation()
+
+        // Keep the model input unmirrored so left/right landmarks stay consistent.
+        if connection.isVideoMirroringSupported {
+            connection.automaticallyAdjustsVideoMirroring = false
+            connection.isVideoMirrored = false
+        }
+    }
+
+    private func updateRecognitionRotation() {
+        guard let rotation = captureRotation,
+              let connection = videoOutput.connection(with: .video) else { return }
+        // Avoid changing the pixel-buffer orientation for small hand movements.
+        let quarterTurns = (rotation.videoRotationAngleForHorizonLevelCapture / 90).rounded()
+        let angle = (quarterTurns * 90).truncatingRemainder(dividingBy: 360)
+        if connection.isVideoRotationAngleSupported(angle), connection.videoRotationAngle != angle {
+            connection.videoRotationAngle = angle
+        }
     }
 
     private func makeInput(position: AVCaptureDevice.Position) throws -> AVCaptureDeviceInput {

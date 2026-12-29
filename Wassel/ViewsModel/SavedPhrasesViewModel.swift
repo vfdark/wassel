@@ -7,7 +7,10 @@ final class SavedPhrasesViewModel {
     var searchText = ""
     var selected: PhraseCategory?          // nil = الكل
     var isEditing = false
-    let stripCategories: [PhraseCategory] = [.cafe, .restaurant, .health, .travel, .transport, .sport]
+    var stripCategories: [PhraseCategory] {
+        let savedCategories = Set(store.phrases.map(\.category))
+        return PhraseCategory.allCases.filter { savedCategories.contains($0) }
+    }
 
     init(store: PhraseStore) { self.store = store }
 
@@ -20,6 +23,11 @@ final class SavedPhrasesViewModel {
         }
     }
 
-    func delete(_ phrase: Phrase) { store.delete(phrase) }
+    func delete(_ phrase: Phrase) throws {
+        try store.delete(phrase)
+        if let selected, !stripCategories.contains(selected) {
+            self.selected = nil
+        }
+    }
 }
 
