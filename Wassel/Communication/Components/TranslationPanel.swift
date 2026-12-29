@@ -4,6 +4,7 @@ struct TranslationPanel: View {
     @Binding var text: String
     @ScaledMetric(relativeTo: .title3) private var textHeight = 76
     @FocusState private var isTyping: Bool
+    let isSaved: Bool
     let onConfirm: () -> Void
     let onSave: () -> Void
     let onReset: () -> Void
@@ -18,7 +19,9 @@ struct TranslationPanel: View {
             textArea
             HStack(spacing: 8) {
                 control("checkmark", label: "تأكيد الطلب", expands: true, action: onConfirm)
-                control("bookmark", label: "حفظ العبارة", action: onSave)
+                control(isSaved ? "bookmark.fill" : "bookmark",
+                        label: isSaved ? "إلغاء حفظ العبارة" : "حفظ العبارة",
+                        highlighted: isSaved, action: onSave)
                 control("arrow.counterclockwise", label: "مسح النص كاملًا", action: onReset)
                 control("delete.left.fill", label: "حذف آخر حرف", action: onDelete)
             }
@@ -66,6 +69,7 @@ struct TranslationPanel: View {
         _ symbol: String,
         label: String,
         expands: Bool = false,
+        highlighted: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -73,13 +77,15 @@ struct TranslationPanel: View {
                 .font(.system(size: 22, weight: .medium))
                 .frame(maxWidth: expands ? .infinity : nil, minHeight: 50)
                 .frame(width: expands ? nil : 50)
-                .foregroundStyle(CommunicationColors.primary)
+                .foregroundStyle(highlighted ? Color.white : CommunicationColors.primary)
                 .opacity(hasText ? 1 : 0.45)
-                .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 13))
+                .background(highlighted ? CommunicationColors.primary : Color(.systemBackground),
+                            in: RoundedRectangle(cornerRadius: 13))
                 .contentShape(RoundedRectangle(cornerRadius: 13))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityAddTraits(highlighted ? .isSelected : [])
         .disabled(!hasText)
     }
 }

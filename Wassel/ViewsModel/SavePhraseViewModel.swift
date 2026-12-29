@@ -18,10 +18,10 @@ final class SavePhraseViewModel {
         return list
     }
 
-    var canSave: Bool { selected != nil }
+    var canSave: Bool { selected != nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    func save() {
+    func save() throws {
         guard let selected else { return }
-        store.add(text, to: selected)
+        try store.add(text, to: selected)
     }
 }

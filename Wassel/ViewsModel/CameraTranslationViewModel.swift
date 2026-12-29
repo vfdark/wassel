@@ -14,7 +14,17 @@ final class CameraTranslationViewModel: ObservableObject {
         case failed(String)
     }
 
-    let cameraService = CameraService()
+    let cameraService: CameraService
+    private let recognition: LiveRecognitionManager
+    private var subscriptions: Set<AnyCancellable> = []
+    private var selectedSigns: [String] = []
+    private var textBeforeSigns = ""
+    private var translationRevision = 0
+    @Published private(set) var predictedSigns: [String] = []
+    @Published private(set) var suggestedSigns: [String] = []
+    @Published private(set) var recognitionIsReady = false
+    @Published private(set) var recognitionFailed = false
+    @Published private(set) var isApplyingPrediction = false
     @Published private(set) var cameraStatus: CameraStatus = .idle
     @Published private(set) var isFrontCamera = true
     @Published private(set) var isSwitchingCamera = false
@@ -29,10 +39,23 @@ final class CameraTranslationViewModel: ObservableObject {
 
     init(initialText: String = "") {
         self.recognizedText = initialText
+        let recognition = LiveRecognitionManager()
+        self.recognition = recognition
+        self.cameraService = CameraService { [weak recognition] frame in
+            recognition?.processFrame(frame)
+        }
+        recognition.$recognizedWords.sink { [weak self] in self?.predictedSigns = $0 }
+            .store(in: &subscriptions)
+        recognition.$suggestions.sink { [weak self] in self?.suggestedSigns = $0 }
+            .store(in: &subscriptions)
+        recognition.$isReady.sink { [weak self] in self?.recognitionIsReady = $0 }
+            .store(in: &subscriptions)
+        recognition.$initializationFailed.sink { [weak self] in self?.recognitionFailed = $0 }
+            .store(in: &subscriptions)
     }
 
     var canConfirm: Bool {
-        !recognizedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !isApplyingPrediction && !recognizedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     // MARK: - Camera Lifecycle
@@ -78,6 +101,7 @@ final class CameraTranslationViewModel: ObservableObject {
                 guard !Task.isCancelled else { return }
                 isFrontCamera = front
                 cameraStatus = .running
+                recognition.setActive(true)
             } catch {
                 guard !Task.isCancelled else { return }
                 cameraStatus = .failed(error.localizedDescription)
@@ -88,6 +112,7 @@ final class CameraTranslationViewModel: ObservableObject {
     func deactivateCamera() {
         cameraTask?.cancel()
         cameraTask = nil
+        recognition.setActive(false)
         cameraService.stop()
         cameraStatus = .idle
     }
@@ -101,6 +126,7 @@ final class CameraTranslationViewModel: ObservableObject {
     // Manual input exercises the same actions as recognized signs.
     func editTestRequest(_ text: String) {
         dismissUndo()
+        invalidateModelDraft()
         recognizedText = text
     }
     #endif
@@ -109,7 +135,11 @@ final class CameraTranslationViewModel: ObservableObject {
         guard cameraStatus == .running, !isSwitchingCamera else { return }
         isSwitchingCamera = true
         cameraActionError = nil
-        defer { isSwitchingCamera = false }
+        recognition.setActive(false)
+        defer {
+            isSwitchingCamera = false
+            if cameraStatus == .running { recognition.setActive(true) }
+        }
         do {
             let front = try await cameraService.flip()
             guard cameraStatus == .running else { return }
@@ -119,26 +149,49 @@ final class CameraTranslationViewModel: ObservableObject {
         }
     }
 
-    // Call once for each completed result, not for every camera frame.
-    func appendRecognizedSegment(_ segment: String) {
-        let cleaned = segment.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty else { return }
-
-        // A new result invalidates the previous reset snapshot.
-        // This prevents Undo from overwriting newly recognized text.
+    func applySigns(_ signs: [String]) {
+        guard cameraStatus == .running, !isSwitchingCamera, recognitionIsReady,
+              !isApplyingPrediction, !signs.isEmpty else { return }
         dismissUndo()
-        recognizedText += recognizedText.isEmpty ? cleaned : " " + cleaned
+        if selectedSigns.isEmpty { textBeforeSigns = recognizedText }
+        selectedSigns.append(contentsOf: signs)
+        translationRevision += 1
+        let revision = translationRevision
+        isApplyingPrediction = true
+        predictedSigns = []
+        suggestedSigns = []
+        recognition.clearSuggestions()
+
+        // Re-translate the entire selected sequence so multi-sign Arabic rules still apply.
+        recognition.translateSelection(selectedSigns) { [weak self] text in
+            guard let self, self.translationRevision == revision else { return }
+            self.isApplyingPrediction = false
+            let prefix = self.textBeforeSigns.trimmingCharacters(in: .whitespacesAndNewlines)
+            self.recognizedText = [prefix, text].filter { !$0.isEmpty }.joined(separator: " ")
+        }
+    }
+
+    private func invalidateModelDraft() {
+        translationRevision += 1
+        selectedSigns.removeAll()
+        textBeforeSigns = ""
+        isApplyingPrediction = false
+        predictedSigns = []
+        suggestedSigns = []
+        recognition.clearSuggestions()
     }
 
     // Swift Character preserves extended grapheme clusters, including Arabic marks.
     func deleteLastCharacter() {
         guard !recognizedText.isEmpty else { return }
+        invalidateModelDraft()
         recognizedText.removeLast()
     }
 
     func resetRequest(automaticallyDismissUndo: Bool = true) {
         guard canConfirm else { return }
         dismissUndo()
+        invalidateModelDraft()
         textBeforeReset = recognizedText
         recognizedText = ""
         canUndoReset = true
@@ -164,6 +217,7 @@ final class CameraTranslationViewModel: ObservableObject {
     // Starting a new conversation is deliberate, unlike accidental reset.
     func beginNewRequest() {
         dismissUndo()
+        invalidateModelDraft()
         recognizedText = ""
     }
 

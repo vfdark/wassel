@@ -31,6 +31,15 @@ struct CommunicationGlassSurface<S: InsettableShape>: ViewModifier {
 }
 
 extension View {
+    func conversationControlGlass() -> some View {
+        font(.system(size: 18, weight: .medium))
+            .frame(width: 34, height: 34)
+            .communicationGlass(in: RoundedRectangle(cornerRadius: 11),
+                                fallback: Color(.secondarySystemBackground), interactive: true)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+    }
+
     func communicationGlass<S: InsettableShape>(
         in shape: S,
         tint: Color? = nil,
