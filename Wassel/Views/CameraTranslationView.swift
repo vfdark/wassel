@@ -12,12 +12,22 @@ struct CameraTranslationView: View {
     @State private var didSavePhrase = false
     @State private var showsSavedBanner = false
     @State private var destination: Destination?
+    @State private var hasCapture = false
 
     private enum Destination: Identifiable, Hashable {
         case conversation(String)
         case savedPhrases
 
         var id: Self { self }
+    }
+
+    // The panel appears only after a sign is captured.
+    private var showsPanel: Bool {
+        #if targetEnvironment(simulator)
+        true    // no camera here, so keep typing available for testing
+        #else
+        hasCapture || !viewModel.recognizedText.isEmpty
+        #endif
     }
 
     private var canRunCamera: Bool {
@@ -45,36 +55,48 @@ struct CameraTranslationView: View {
                 Spacer(minLength: 20)
                 statusArea
                     .padding(.bottom, 18)
-                TranslationPanel(
-                    text: requestText,
-                    isSaved: phraseStore.contains(viewModel.recognizedText),
-                    onConfirm: {
-                        guard viewModel.canConfirm else { return }
-                        destination = .conversation(viewModel.recognizedText)
-                    },
-                    onSave: {
-                        guard viewModel.canConfirm else { return }
-                        do {
-                            if try phraseStore.remove(viewModel.recognizedText) {
-                                showsSavedBanner = false
-                            } else {
-                                phraseToSave = viewModel.recognizedText
+                if showsPanel {
+                    TranslationPanel(
+                        text: requestText,
+                        isSaved: phraseStore.contains(viewModel.recognizedText),
+                        onConfirm: {
+                            guard viewModel.canConfirm else { return }
+                            destination = .conversation(viewModel.recognizedText)
+                        },
+                        onSave: {
+                            guard viewModel.canConfirm else { return }
+                            do {
+                                if try phraseStore.remove(viewModel.recognizedText) {
+                                    showsSavedBanner = false
+                                } else {
+                                    phraseToSave = viewModel.recognizedText
+                                }
+                            } catch {
+                                notice = "تعذّر إلغاء حفظ العبارة. حاولي مرة أخرى."
                             }
-                        } catch {
-                            notice = "تعذّر إلغاء حفظ العبارة. حاولي مرة أخرى."
-                        }
-                    },
-                    onReset: {
-                        viewModel.resetRequest(
-                            automaticallyDismissUndo: !UIAccessibility.isVoiceOverRunning && !switchControlEnabled
-                        )
-                    },
-                    onDelete: viewModel.deleteLastCharacter
-                )
+                        },
+                        onReset: {
+                            viewModel.resetRequest(
+                                automaticallyDismissUndo: !UIAccessibility.isVoiceOverRunning && !switchControlEnabled
+                            )
+                        },
+                        onDelete: viewModel.deleteLastCharacter
+                    )
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)
             .padding(.bottom, 12)
+        }
+        .animation(.easeInOut(duration: 0.3), value: showsPanel)
+        .animation(.easeInOut(duration: 0.2), value: viewModel.handsInView)
+        .onChange(of: viewModel.predictedSigns) { _, signs in
+            if !signs.isEmpty { hasCapture = true }
+        }
+        .onChange(of: viewModel.recognizedText) { _, text in
+            // Reset, delete all, or a new request: wait for a new sign.
+            if text.isEmpty { hasCapture = false }
         }
         .savedFeedback(isShown: $showsSavedBanner)
         .onAppear {
@@ -167,8 +189,15 @@ struct CameraTranslationView: View {
                 .onTapGesture(count: 2) {
                     Task { await viewModel.flipCamera() }
                 }
-                .opacity(viewModel.cameraStatus == .running ? 1 : 0)
                 .accessibilityHidden(true)
+                // Keep the preview always on screen. Hiding it with .opacity left the
+                // UIKit host at alpha 0 on device, so the camera stayed black.
+
+                // Cover the preview only while the camera isn't running yet.
+                if viewModel.cameraStatus != .running {
+                    CommunicationColors.background
+                        .transition(.opacity)
+                }
             }
 
             // The overlay is centered above the translation controls.
@@ -181,12 +210,14 @@ struct CameraTranslationView: View {
                         Text("اسمحي بالوصول للكاميرا من الإعدادات لاستخدام لغة الإشارة.")
                         Button("فتح الإعدادات", action: openAppSettings)
                             .buttonStyle(.borderedProminent)
+                            .foregroundStyle(.white)
                     case .restricted:
                         Text("الوصول للكاميرا مقيّد على هذا الجهاز.")
                     case .failed(let message):
                         Text(message)
                         Button("حاول مرة أخرى") { viewModel.activateCamera() }
                             .buttonStyle(.borderedProminent)
+                            .foregroundStyle(.white)
                     case .requestingPermission:
                         Text("نحتاج إذنك لاستخدام الكاميرا")
                     case .idle, .starting:
@@ -203,6 +234,7 @@ struct CameraTranslationView: View {
             .padding(.horizontal, 42)
             .padding(.bottom, 120)
         }
+        .animation(.easeInOut(duration: 0.25), value: viewModel.cameraStatus)
         .ignoresSafeArea()
     }
 
@@ -222,8 +254,16 @@ struct CameraTranslationView: View {
                     recognitionHint("جارٍ تجهيز التعرّف على الإشارة", icon: "hand.raised")
                 } else if !viewModel.predictedSigns.isEmpty {
                     recognitionSuggestions
+                } else if viewModel.handsInView {
+                    // Hands are visible: the model is collecting frames for a sign.
+                    capturingHint
                 } else {
-                    recognitionHint("ضع يديك بوضوح أمام الكاميرا", icon: "hand.raised")
+                    recognitionHint(
+                        hasCapture || !viewModel.recognizedText.isEmpty
+                            ? "يُرجى إظهار اليدين بوضوح أمام الكاميرا"
+                            : "بانتظار الإشارة… يُرجى أداء الإشارة أمام الكاميرا",
+                        icon: "hand.raised"
+                    )
                 }
             }
         }
@@ -264,6 +304,22 @@ struct CameraTranslationView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 12)
         .communicationGlass(in: RoundedRectangle(cornerRadius: 16), tint: CommunicationColors.primary)
+    }
+
+    private var capturingHint: some View {
+        Label {
+            Text("جارٍ التقاط الإشارة…")
+        } icon: {
+            Image(systemName: "hand.wave.fill")
+                .symbolEffect(.wiggle, options: .repeat(.continuous))
+        }
+        .font(.caption)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(CommunicationColors.primary, in: Capsule())
+        .shadow(color: .black.opacity(0.12), radius: 3, x: 0, y: 2)
+        .accessibilityLabel("جارٍ التقاط الإشارة")
     }
 
     private func recognitionHint(_ text: String, icon: String) -> some View {

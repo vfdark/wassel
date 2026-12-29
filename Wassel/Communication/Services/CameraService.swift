@@ -17,6 +17,35 @@ nonisolated final class CameraService: @unchecked Sendable {
 
     init(onFrame: @escaping @Sendable (CMSampleBuffer) -> Void) {
         frameDelegate = FrameDelegate(onFrame: onFrame)
+        observeSessionEvents()
+    }
+
+    // Log interruptions and runtime errors, and restart the session when iOS stops it,
+    // so the preview doesn't stay blank while the UI still thinks the camera is running.
+    private func observeSessionEvents() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: AVCaptureSession.wasInterruptedNotification,
+                           object: session, queue: nil) { note in
+            // 1 = app in background, 2 = audio device in use, 3 = video in use by another app,
+            // 4 = multitasking, 5 = system pressure, 6 = sensitive content mitigation.
+            let reason = note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int
+            print("[Camera] interrupted, reason code: \(reason.map(String.init) ?? "unknown")")
+        }
+        center.addObserver(forName: AVCaptureSession.interruptionEndedNotification,
+                           object: session, queue: nil) { _ in
+            print("[Camera] interruption ended")
+        }
+        center.addObserver(forName: AVCaptureSession.runtimeErrorNotification,
+                           object: session, queue: nil) { [weak self] note in
+            let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError
+            print("[Camera] runtime error: \(String(describing: error))")
+            // Media services resets can be recovered by starting the session again.
+            self?.sessionQueue.async { [weak self] in
+                guard let self, !self.session.isRunning, self.currentInput != nil else { return }
+                self.session.startRunning()
+                print("[Camera] restarted after error, running: \(self.session.isRunning)")
+            }
+        }
     }
 
     private final class FrameDelegate: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
@@ -67,6 +96,7 @@ nonisolated final class CameraService: @unchecked Sendable {
                     guard session.isRunning else {
                         throw CameraError.failedToStart
                     }
+                    print("[Camera] running, front: \(currentInput?.device.position == .front)")
                     continuation.resume(returning:
                         currentInput?.device.position == .front
                     )

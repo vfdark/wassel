@@ -24,6 +24,8 @@ final class CameraTranslationViewModel: ObservableObject {
     @Published private(set) var suggestedSigns: [String] = []
     @Published private(set) var recognitionIsReady = false
     @Published private(set) var recognitionFailed = false
+    // True while the pose extractor sees hands, i.e. a sign is being captured.
+    @Published private(set) var handsInView = false
     @Published private(set) var isApplyingPrediction = false
     @Published private(set) var cameraStatus: CameraStatus = .idle
     @Published private(set) var isFrontCamera = true
@@ -51,6 +53,8 @@ final class CameraTranslationViewModel: ObservableObject {
         recognition.$isReady.sink { [weak self] in self?.recognitionIsReady = $0 }
             .store(in: &subscriptions)
         recognition.$initializationFailed.sink { [weak self] in self?.recognitionFailed = $0 }
+            .store(in: &subscriptions)
+        recognition.$hasHands.removeDuplicates().sink { [weak self] in self?.handsInView = $0 }
             .store(in: &subscriptions)
     }
 
@@ -115,6 +119,7 @@ final class CameraTranslationViewModel: ObservableObject {
         recognition.setActive(false)
         cameraService.stop()
         cameraStatus = .idle
+        handsInView = false
     }
 
     func zoomCamera(by scale: CGFloat) {
