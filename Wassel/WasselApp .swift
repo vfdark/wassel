@@ -1,6 +1,7 @@
 import SwiftUI
 
-@main struct MyApp: App {
+@main
+struct WasselApp: App {
     private let phraseStore = PhraseStore()
 
     var body: some Scene {

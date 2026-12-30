@@ -12,7 +12,7 @@ struct CategoriesView: View {
             SearchBar(prompt: "ابحث عن التصنيف", text: $vm.searchText)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {   // leading = right in RTL
-                    Text("تصنيفات اخرى").font(.title2).accessibilityAddTraits(.isHeader)
+                    Text("تصنيفات أخرى").font(.title2).accessibilityAddTraits(.isHeader)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 16) {
                         ForEach(vm.results) { category in
                             Button {
