@@ -39,7 +39,7 @@ struct TranslationPanel: View {
     private var textArea: some View {
         Group {
             #if DEBUG
-            TextField("اكتبي طلبك للتجربة", text: $text, axis: .vertical)
+            TextField("طلبك يظهر هنا", text: $text, axis: .vertical)
                 .lineLimit(1...2)
                 .focused($isTyping)
                 .toolbar {

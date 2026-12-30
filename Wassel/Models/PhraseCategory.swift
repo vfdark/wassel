@@ -15,7 +15,7 @@ enum PhraseCategory: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .education: "تعليم"
         case .transport: "تنقل"
-        case .health: "صحه"
+        case .health: "صحة"
         case .shopping: "تسوق"
         case .cafe: "مقهى"
         case .restaurant: "مطعم"
@@ -27,7 +27,7 @@ enum PhraseCategory: String, CaseIterable, Codable, Identifiable {
         case .sport: "رياضة"
         case .people: "معارف"
         case .help: "مساعدة"
-        case .other: "اخرى"
+        case .other: "أخرى"
         }
     }
 
