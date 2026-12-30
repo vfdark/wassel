@@ -6010,7 +6010,7 @@
       "contextual": false
     },
     "اسم": {
-      "display": "اسم",
+      "display": "اسمي",
       "category": "abstract",
       "contextual": false
     },
@@ -6080,7 +6080,7 @@
       "contextual": false
     },
     "بقره": {
-      "display": "بقرة",
+      "display": "حليب",
       "category": "abstract",
       "contextual": true
     },
@@ -6220,7 +6220,7 @@
       "contextual": false
     },
     "رغبه": {
-      "display": "رغبة",
+      "display": "أريد",
       "category": "abstract",
       "contextual": true
     },

@@ -49,11 +49,12 @@ struct ConversationView: View {
                                         showsSaveSheet = true
                                     }
                                 } catch {
-                                    viewModel.notice = "تعذّر إلغاء حفظ العبارة. حاولي مرة أخرى."
+                                    viewModel.notice = "تعذّر إلغاء حفظ العبارة. يُرجى المحاولة مرة أخرى."
                                 }
                             },
                             onSpeak: viewModel.toggleRequestSpeech
                         )
+                        .simultaneousGesture(TapGesture().onEnded { replyIsFocused = false })
 
                         VStack(alignment: .leading, spacing: 12) {
                             Label {
@@ -79,6 +80,17 @@ struct ConversationView: View {
                     .padding(.bottom, 16)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                // Tapping anywhere outside the reply hides the keyboard.
+                .contentShape(Rectangle())
+                .onTapGesture { replyIsFocused = false }
+                .onChange(of: replyIsFocused) { _, focused in
+                    guard focused else { return }
+                    // Keep the send button above the keyboard.
+                    Task {
+                        try? await Task.sleep(for: .seconds(0.35))
+                        withAnimation { proxy.scrollTo("replyControls", anchor: .bottom) }
+                    }
+                }
                 .onChange(of: viewModel.replyDraft) { _, _ in
                     // Dictation has no keyboard caret to keep the latest line visible.
                     if viewModel.isDictating { proxy.scrollTo("replyControls", anchor: .bottom) }
@@ -100,12 +112,6 @@ struct ConversationView: View {
             }
         }
         .environment(\.layoutDirection, .rightToLeft)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("تم") { replyIsFocused = false }
-            }
-        }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in
             viewModel.cancelDictation()
         }
@@ -232,7 +238,7 @@ struct ConversationView: View {
     private var replyEditor: some View {
         VStack(spacing: 0) {
             // Grow with the draft. Only the conversation itself should scroll.
-            TextField("اكتب الرد هنا...", text: $viewModel.replyDraft, axis: .vertical)
+            TextField("كتابة الرد هنا...", text: $viewModel.replyDraft, axis: .vertical)
                 .font(.body)
                 .foregroundStyle(Color(.label))
                 .tint(CommunicationColors.primary)
