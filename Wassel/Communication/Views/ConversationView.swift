@@ -281,7 +281,7 @@ struct ConversationView: View {
                 .accessibilityLabel(viewModel.isDictating ? "إيقاف الإملاء" : "إملاء الرد صوتيًا")
             }
             .buttonStyle(.plain)
-            .environment(\.layoutDirection, .leftToRight)
+            .environment(\.layoutDirection, .rightToLeft)
             .padding(.horizontal, 10)
             .padding(.bottom, 8)
             .id("replyControls")
