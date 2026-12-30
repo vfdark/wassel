@@ -26,7 +26,7 @@ struct SavePhraseSheet: View {
                     .frame(maxWidth: .infinity, minHeight: 72)
                     .card(radius: 16)
 
-                Text("اختر تصنيفا")
+                Text("التصنيف")
                     .font(.system(size: categoryTitleSize, weight: legibilityWeight == .bold ? .bold : .regular))
                     .accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -75,7 +75,7 @@ struct SavePhraseSheet: View {
         .alert("تعذّر حفظ العبارة", isPresented: $showsSaveError) {
             Button("حسنًا", role: .cancel) {}
         } message: {
-            Text("حاولي مرة أخرى. محفوظاتك الحالية ما تغيّرت.")
+            Text("يُرجى المحاولة مرة أخرى. محفوظاتك الحالية ما تغيّرت.")
         }
         .presentationDetents([.height(620), .large])
         .presentationDragIndicator(.visible)

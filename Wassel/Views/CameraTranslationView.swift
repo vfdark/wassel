@@ -7,17 +7,29 @@ struct CameraTranslationView: View {
     @StateObject private var viewModel: CameraTranslationViewModel
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     @State private var notice: String?
+    @State private var shouldSpeakOpenedPhrase = false
+    @Binding private var widgetURL: URL?
     private let phraseStore: PhraseStore
     @State private var phraseToSave: String?
     @State private var didSavePhrase = false
     @State private var showsSavedBanner = false
     @State private var destination: Destination?
+    @State private var hasCapture = false
 
     private enum Destination: Identifiable, Hashable {
         case conversation(String)
         case savedPhrases
 
         var id: Self { self }
+    }
+
+    // The panel appears only after a sign is captured.
+    private var showsPanel: Bool {
+        #if targetEnvironment(simulator)
+        true    // no camera here, so keep typing available for testing
+        #else
+        !viewModel.recognizedText.isEmpty
+        #endif
     }
 
     private var canRunCamera: Bool {
@@ -29,8 +41,13 @@ struct CameraTranslationView: View {
     }
 
     // Production starts empty. Preview and DEBUG builds can inject sample text.
-    init(initialText: String = "", phraseStore: PhraseStore) {
+    init(
+        initialText: String = "",
+        phraseStore: PhraseStore,
+        widgetURL: Binding<URL?> = .constant(nil)
+    ) {
         self.phraseStore = phraseStore
+        _widgetURL = widgetURL
         _viewModel = StateObject(wrappedValue:
             CameraTranslationViewModel(initialText: initialText)
         )
@@ -45,40 +62,59 @@ struct CameraTranslationView: View {
                 Spacer(minLength: 20)
                 statusArea
                     .padding(.bottom, 18)
-                TranslationPanel(
-                    text: requestText,
-                    isSaved: phraseStore.contains(viewModel.recognizedText),
-                    onConfirm: {
-                        guard viewModel.canConfirm else { return }
-                        destination = .conversation(viewModel.recognizedText)
-                    },
-                    onSave: {
-                        guard viewModel.canConfirm else { return }
-                        do {
-                            if try phraseStore.remove(viewModel.recognizedText) {
-                                showsSavedBanner = false
-                            } else {
-                                phraseToSave = viewModel.recognizedText
+                if showsPanel {
+                    TranslationPanel(
+                        text: requestText,
+                        isSaved: phraseStore.contains(viewModel.recognizedText),
+                        onConfirm: {
+                            guard viewModel.canConfirm else { return }
+                            destination = .conversation(viewModel.recognizedText)
+                        },
+                        onSave: {
+                            guard viewModel.canConfirm else { return }
+                            do {
+                                if try phraseStore.remove(viewModel.recognizedText) {
+                                    showsSavedBanner = false
+                                } else {
+                                    phraseToSave = viewModel.recognizedText
+                                }
+                            } catch {
+                                notice = "تعذّر إلغاء حفظ العبارة. يُرجى المحاولة مرة أخرى."
                             }
-                        } catch {
-                            notice = "تعذّر إلغاء حفظ العبارة. حاولي مرة أخرى."
-                        }
-                    },
-                    onReset: {
-                        viewModel.resetRequest(
-                            automaticallyDismissUndo: !UIAccessibility.isVoiceOverRunning && !switchControlEnabled
-                        )
-                    },
-                    onDelete: viewModel.deleteLastCharacter
-                )
+                        },
+                        onReset: {
+                            viewModel.resetRequest(
+                                automaticallyDismissUndo: !UIAccessibility.isVoiceOverRunning && !switchControlEnabled
+                            )
+                        },
+                        onDelete: viewModel.deleteLastCharacter
+                    )
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)
             .padding(.bottom, 12)
         }
+        .animation(.easeInOut(duration: 0.3), value: showsPanel)
+        .animation(.easeInOut(duration: 0.2), value: viewModel.handsInView)
+        .onChange(of: viewModel.predictedSigns) { _, signs in
+            if !signs.isEmpty { hasCapture = true }
+        }
+        .onChange(of: viewModel.recognizedText) { _, text in
+            // Reset, delete all, or a new request: wait for a new sign.
+            if text.isEmpty { hasCapture = false }
+        }
         .savedFeedback(isShown: $showsSavedBanner)
         .onAppear {
+            if let widgetURL {
+                openWidgetPhrase(from: widgetURL)
+            }
             if canRunCamera { viewModel.activateCamera() }
+        }
+        .onChange(of: widgetURL) { _, url in
+            guard let url else { return }
+            openWidgetPhrase(from: url)
         }
         .onDisappear { viewModel.deactivateCamera() }
         .onChange(of: canRunCamera) { _, canRun in
@@ -95,10 +131,16 @@ struct CameraTranslationView: View {
         .onChange(of: viewModel.cameraActionError) { _, error in
             if let error { notice = error }
         }
-        .fullScreenCover(item: $destination) { destination in
+        .fullScreenCover(item: $destination, onDismiss: {
+            shouldSpeakOpenedPhrase = false
+        }) { destination in
             switch destination {
             case .conversation(let request):
-                ConversationView(request: request, phraseStore: phraseStore, onNewRequest: {
+                ConversationView(
+                    request: request,
+                    phraseStore: phraseStore,
+                    speakRequestOnAppear: shouldSpeakOpenedPhrase,
+                    onNewRequest: {
                     viewModel.beginNewRequest()
                 })
             case .savedPhrases:
@@ -118,7 +160,7 @@ struct CameraTranslationView: View {
                 SavePhraseSheet(text: phraseToSave, store: phraseStore) { didSavePhrase = true }
             }
         }
-        .alert("تجربة الواجهة", isPresented: Binding(
+        .alert("تنبيه", isPresented: Binding(
             get: { notice != nil },
             set: { if !$0 { notice = nil } }
         )) {
@@ -126,6 +168,21 @@ struct CameraTranslationView: View {
         } message: {
             Text(notice ?? "")
         }
+    }
+
+    private func openWidgetPhrase(from url: URL) {
+        guard let phraseID = UUID(uuidString: url.lastPathComponent),
+              let phrase = phraseStore.phrases.first(where: { $0.id == phraseID }) else {
+            widgetURL = nil
+            return
+        }
+
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        shouldSpeakOpenedPhrase = components?.queryItems?.contains {
+            $0.name == "speak" && $0.value == "1"
+        } == true
+        destination = .conversation(phrase.text)
+        widgetURL = nil
     }
 
     private var requestText: Binding<String> {
@@ -167,26 +224,35 @@ struct CameraTranslationView: View {
                 .onTapGesture(count: 2) {
                     Task { await viewModel.flipCamera() }
                 }
-                .opacity(viewModel.cameraStatus == .running ? 1 : 0)
                 .accessibilityHidden(true)
+                // Keep the preview always on screen. Hiding it with .opacity left the
+                // UIKit host at alpha 0 on device, so the camera stayed black.
+
+                // Cover the preview only while the camera isn't running yet.
+                if viewModel.cameraStatus != .running {
+                    CommunicationColors.background
+                        .transition(.opacity)
+                }
             }
 
             // The overlay is centered above the translation controls.
             VStack(spacing: 14) {
                 if isCanvasPreview {
-                    Text("جرّبي الكاميرا على iPhone حقيقي")
+                    Text("يُرجى تجربة الكاميرا على iPhone حقيقي")
                 } else {
                     switch viewModel.cameraStatus {
                     case .denied:
-                        Text("اسمحي بالوصول للكاميرا من الإعدادات لاستخدام لغة الإشارة.")
+                        Text("يُرجى السماح بالوصول للكاميرا من الإعدادات لاستخدام لغة الإشارة.")
                         Button("فتح الإعدادات", action: openAppSettings)
                             .buttonStyle(.borderedProminent)
+                            .foregroundStyle(.white)
                     case .restricted:
                         Text("الوصول للكاميرا مقيّد على هذا الجهاز.")
                     case .failed(let message):
                         Text(message)
-                        Button("حاول مرة أخرى") { viewModel.activateCamera() }
+                        Button("إعادة المحاولة") { viewModel.activateCamera() }
                             .buttonStyle(.borderedProminent)
+                            .foregroundStyle(.white)
                     case .requestingPermission:
                         Text("نحتاج إذنك لاستخدام الكاميرا")
                     case .idle, .starting:
@@ -203,6 +269,7 @@ struct CameraTranslationView: View {
             .padding(.horizontal, 42)
             .padding(.bottom, 120)
         }
+        .animation(.easeInOut(duration: 0.25), value: viewModel.cameraStatus)
         .ignoresSafeArea()
     }
 
@@ -222,8 +289,16 @@ struct CameraTranslationView: View {
                     recognitionHint("جارٍ تجهيز التعرّف على الإشارة", icon: "hand.raised")
                 } else if !viewModel.predictedSigns.isEmpty {
                     recognitionSuggestions
+                } else if viewModel.handsInView {
+                    // Hands are visible: the model is collecting frames for a sign.
+                    capturingHint
                 } else {
-                    recognitionHint("ضع يديك بوضوح أمام الكاميرا", icon: "hand.raised")
+                    recognitionHint(
+                        hasCapture || !viewModel.recognizedText.isEmpty
+                            ? "يُرجى إظهار اليدين بوضوح أمام الكاميرا"
+                            : "بانتظار الإشارة… يُرجى أداء الإشارة أمام الكاميرا",
+                        icon: "hand.raised"
+                    )
                 }
             }
         }
@@ -231,39 +306,103 @@ struct CameraTranslationView: View {
         .frame(minHeight: 48)
     }
 
+    private func arabic(_ signs: [String]) -> String {
+        TranslationManager.shared?.display(signs) ?? signs.joined(separator: " ")
+    }
+
     private var recognitionSuggestions: some View {
         let prediction = viewModel.predictedSigns
-        return VStack(alignment: .leading, spacing: 4) {
-            Button {
-                viewModel.applySigns(prediction)
-            } label: {
-                Label(prediction.joined(separator: " ").replacingOccurrences(of: "_", with: " "),
-                      systemImage: "plus.circle")
-                    .frame(minHeight: 44)
-            }
-            .accessibilityHint("إضافة الإشارات المتعرّف عليها إلى الطلب")
 
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(viewModel.suggestedSigns, id: \.self) { sign in
-                        Button {
-                            viewModel.applySigns([sign])
-                        } label: {
-                            Text(sign.replacingOccurrences(of: "_", with: " "))
-                                .padding(.horizontal, 10)
-                                .frame(minHeight: 44)
+        return VStack(alignment: .leading, spacing: 8) {
+
+            HStack(spacing: 8) {
+                Button {
+                    viewModel.applySigns(prediction)
+                } label: {
+                    Label(
+                        arabic(prediction),
+                        systemImage: "plus.circle"
+                    )
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity,
+                           minHeight: 44,
+                           alignment: .leading)
+                }
+                .accessibilityHint("إضافة الإشارات المتعرّف عليها إلى الطلب")
+                Spacer(minLength: 8)
+                Button {
+                    viewModel.dismissSuggestions()
+                    if viewModel.recognizedText.isEmpty { hasCapture = false }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("إخفاء الاقتراحات")
+            }
+
+            if !viewModel.suggestedSigns.isEmpty {
+
+                Divider()
+                    .overlay(Color.white.opacity(0.3))
+
+                Text("الكلمات المقترحة")
+                    .font(.footnote.weight(.medium))
+
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(viewModel.suggestedSigns, id: \.self) { sign in
+
+                            Button {
+                                viewModel.applySigns([sign])
+                            } label: {
+                                Text(arabic([sign]))
+                                    .font(.body.weight(.medium))
+                                    .padding(.horizontal, 14)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .background(
+                                        Color.white.opacity(0.16),
+                                        in: RoundedRectangle(cornerRadius: 12)
+                                    )
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .strokeBorder(
+                                                Color.white.opacity(0.35),
+                                                lineWidth: 1
+                                            )
+                                    }
+                            }
+                            .accessibilityHint("إضافة هذه الإشارة إلى الطلب")
                         }
-                        .accessibilityHint("إضافة هذه الإشارة إلى الطلب")
                     }
                 }
+                .scrollIndicators(.hidden)
             }
-            .scrollIndicators(.hidden)
         }
-        .font(.subheadline)
         .foregroundStyle(.white)
         .buttonStyle(.plain)
+        .padding(12)
+        .communicationGlass(
+            in: RoundedRectangle(cornerRadius: 16),
+            tint: CommunicationColors.primary
+        )
+    }
+
+    private var capturingHint: some View {
+        Label {
+            Text("جارٍ التقاط الإشارة…")
+        } icon: {
+            Image(systemName: "hand.wave.fill")
+                .symbolEffect(.wiggle, options: .repeat(.continuous))
+        }
+        .font(.caption)
+        .foregroundStyle(.white)
         .padding(.horizontal, 12)
-        .communicationGlass(in: RoundedRectangle(cornerRadius: 16), tint: CommunicationColors.primary)
+        .padding(.vertical, 7)
+        .background(CommunicationColors.primary, in: Capsule())
+        .shadow(color: .black.opacity(0.12), radius: 3, x: 0, y: 2)
+        .accessibilityLabel("جارٍ التقاط الإشارة")
     }
 
     private func recognitionHint(_ text: String, icon: String) -> some View {

@@ -9,21 +9,26 @@ struct ConversationView: View {
 
     private let onNewRequest: () -> Void
     private let phraseStore: PhraseStore
+    private let speakRequestOnAppear: Bool
     @State private var showsSaveSheet = false
     @State private var didSavePhrase = false
     @State private var showsSavedBanner = false
+    @State private var didSpeakRequestOnAppear = false
     @State private var sentCount = 0
+    @State private var showsHandoverPopup = true
 
     init(
         request: String,
         initialReply: String? = nil,
         phraseStore: PhraseStore,
+        speakRequestOnAppear: Bool = false,
         onNewRequest: @escaping () -> Void = {}
     ) {
         _viewModel = StateObject(wrappedValue: ConversationViewModel(
             request: request, initialReply: initialReply
         ))
         self.phraseStore = phraseStore
+        self.speakRequestOnAppear = speakRequestOnAppear
         self.onNewRequest = onNewRequest
     }
 
@@ -48,17 +53,24 @@ struct ConversationView: View {
                                         showsSaveSheet = true
                                     }
                                 } catch {
-                                    viewModel.notice = "تعذّر إلغاء حفظ العبارة. حاولي مرة أخرى."
+                                    viewModel.notice = "تعذّر إلغاء حفظ العبارة. يُرجى المحاولة مرة أخرى."
                                 }
                             },
                             onSpeak: viewModel.toggleRequestSpeech
                         )
+                        .simultaneousGesture(TapGesture().onEnded { replyIsFocused = false })
 
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("الرد")
-                                .font(.title3.weight(.medium))
-                                .foregroundStyle(Color(.label))
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Label {
+                                Text("رد الشخص الآخر")
+                                    .foregroundStyle(Color(.label))
+                            } icon: {
+                                Image(systemName: "person")
+                                    .font(.system(size: 24, weight: .semibold))
+                                    .foregroundStyle(Color("Burgundy"))
+                            }
+                            .font(.title3.weight(.medium))
+                            .frame(maxWidth: .infinity, alignment: .leading)
 
                             if viewModel.showsReplyEditor {
                                 replyEditor
@@ -72,6 +84,17 @@ struct ConversationView: View {
                     .padding(.bottom, 16)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                // Tapping anywhere outside the reply hides the keyboard.
+                .contentShape(Rectangle())
+                .onTapGesture { replyIsFocused = false }
+                .onChange(of: replyIsFocused) { _, focused in
+                    guard focused else { return }
+                    // Keep the send button above the keyboard.
+                    Task {
+                        try? await Task.sleep(for: .seconds(0.35))
+                        withAnimation { proxy.scrollTo("replyControls", anchor: .bottom) }
+                    }
+                }
                 .onChange(of: viewModel.replyDraft) { _, _ in
                     // Dictation has no keyboard caret to keep the latest line visible.
                     if viewModel.isDictating { proxy.scrollTo("replyControls", anchor: .bottom) }
@@ -84,12 +107,19 @@ struct ConversationView: View {
         }
         .savedFeedback(isShown: $showsSavedBanner)
         .sensoryFeedback(.impact, trigger: sentCount)
-        .environment(\.layoutDirection, .rightToLeft)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("تم") { replyIsFocused = false }
+        .allowsHitTesting(!showsHandoverPopup)
+        .accessibilityHidden(showsHandoverPopup)
+        .overlay {
+            if showsHandoverPopup {
+                handoverPopup
+                    .transition(.opacity)
             }
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .onAppear {
+            guard speakRequestOnAppear, !didSpeakRequestOnAppear else { return }
+            didSpeakRequestOnAppear = true
+            viewModel.toggleRequestSpeech()
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in
             viewModel.cancelDictation()
@@ -116,6 +146,70 @@ struct ConversationView: View {
         }
     }
 
+    
+    private var handoverPopup: some View {
+        ZStack {
+
+            // Dimmed background
+            Color.black.opacity(0.3)
+                .ignoresSafeArea()
+
+            // Popup content
+            VStack(spacing: 8) {
+
+                // Illustration
+                Image("HandoverIllustration")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 260, height: 180)
+                    .accessibilityHidden(true)
+
+                // Confirmation button
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        showsHandoverPopup = false
+                    }
+                } label: {
+                    Text("فهمت!")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .frame(width: 160, height: 44)
+                        .background(
+                            Color("Burgundy"),
+                            in: RoundedRectangle(cornerRadius: 12)
+                        )
+                }
+                .buttonStyle(.plain)
+
+            }
+            .padding(20)
+            .frame(maxWidth: 320)
+            .background(
+                CommunicationColors.background,
+                in: RoundedRectangle(cornerRadius: 22)
+            )
+            .overlay(alignment: .topLeading) {
+
+                // Close button
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        showsHandoverPopup = false
+                    }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 24, weight: .medium))
+                        .foregroundStyle(Color("Burgundy"))
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("إغلاق")
+            }
+            .padding(.horizontal, 20)
+            .accessibilityAddTraits(.isModal)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    
     private var header: some View {
         ZStack {
             Text("المحادثة")
@@ -153,7 +247,7 @@ struct ConversationView: View {
     private var replyEditor: some View {
         VStack(spacing: 0) {
             // Grow with the draft. Only the conversation itself should scroll.
-            TextField("اكتب الرد هنا...", text: $viewModel.replyDraft, axis: .vertical)
+            TextField("كتابة الرد هنا...", text: $viewModel.replyDraft, axis: .vertical)
                 .font(.body)
                 .foregroundStyle(Color(.label))
                 .tint(CommunicationColors.primary)
@@ -202,7 +296,7 @@ struct ConversationView: View {
                 .accessibilityLabel(viewModel.isDictating ? "إيقاف الإملاء" : "إملاء الرد صوتيًا")
             }
             .buttonStyle(.plain)
-            .environment(\.layoutDirection, .leftToRight)
+            .environment(\.layoutDirection, .rightToLeft)
             .padding(.horizontal, 10)
             .padding(.bottom, 8)
             .id("replyControls")

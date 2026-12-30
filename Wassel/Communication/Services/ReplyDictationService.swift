@@ -19,7 +19,7 @@ final class ReplyDictationService {
         let allowed = await AVAudioApplication.requestRecordPermission()
         guard activeID == id else { return }
         guard allowed else {
-            cancel("اسمحي لوصل باستخدام الميكروفون من الإعدادات.")
+            cancel("يُرجى السماح لوصل باستخدام الميكروفون من الإعدادات.")
             return
         }
         let status = await withCheckedContinuation { continuation in
@@ -27,11 +27,11 @@ final class ReplyDictationService {
         }
         guard activeID == id else { return }
         guard status == .authorized else {
-            cancel("اسمحي بالتعرّف على الكلام من إعدادات الخصوصية والأمان.")
+            cancel("يُرجى السماح بالتعرّف على الكلام من إعدادات الخصوصية والأمان.")
             return
         }
         guard let recognizer, recognizer.isAvailable else {
-            cancel("الإملاء العربي غير متاح حاليًا. تحقّقي من الاتصال وحاولي مجددًا.")
+            cancel("الإملاء العربي غير متاح حاليًا. يُرجى التحقق من الاتصال والمحاولة مجددًا.")
             return
         }
         do {
@@ -60,7 +60,7 @@ final class ReplyDictationService {
                     if let text, !text.isEmpty { self.onText?(text) }
                     if final || failed {
                         self.cancel(failed && !final && self.hasTap
-                            ? "توقّف الإملاء. تحقّقي من الميكروفون والاتصال وحاولي مجددًا." : nil)
+                            ? "توقّف الإملاء. يُرجى التحقق من الميكروفون والاتصال والمحاولة مجددًا." : nil)
                     }
                 }
             }
@@ -71,7 +71,7 @@ final class ReplyDictationService {
             engine.prepare()
             try engine.start()
         } catch {
-            cancel("تعذّر تشغيل الميكروفون. حاولي مرة أخرى.")
+            cancel("تعذّر تشغيل الميكروفون. يُرجى المحاولة مرة أخرى.")
         }
     }
 

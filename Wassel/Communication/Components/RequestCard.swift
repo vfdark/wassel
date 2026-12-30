@@ -32,7 +32,7 @@ struct RequestCard: View {
             .environment(\.layoutDirection, .leftToRight)
             .buttonStyle(.plain)
 
-            SelectableText(text: text, style: .title2, weight: .semibold, alignment: .center)
+            SelectableText(text: text, style: .largeTitle, weight: .bold, alignment: .center)
                 .frame(maxWidth: .infinity, minHeight: 155, alignment: .center)
                 .padding(.horizontal, 10)
                 .padding(.bottom, 16)

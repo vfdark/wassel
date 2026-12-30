@@ -154,8 +154,8 @@ struct SavedPhrasesView: View {
                     .frame(maxWidth: 240)
                     .accessibilityHidden(true)
                     .padding(.bottom, 32)
-                Text("لاتوجد عبارات محفوظة").font(.title.weight(.semibold))
-                Text("اضغط على علامة الحفظ لحفظ العبارة")
+                Text("لا توجد عبارات محفوظة").font(.title.weight(.semibold))
+                Text("علامة الحفظ تضيف العبارة هنا")
                     .font(.body).foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.center)

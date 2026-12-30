@@ -61,7 +61,7 @@ nonisolated final class LiveRecognitionManager: ObservableObject, @unchecked Sen
     // MARK: - Python Settings
 
     private let windowSeconds = 3.0
-    private let updateSeconds = 1.0
+    private let updateSeconds = 0.5
     private let referenceFPS = 30.0
     private let maximumSamples = 250
 
@@ -92,8 +92,7 @@ nonisolated final class LiveRecognitionManager: ObservableObject, @unchecked Sen
     private var acceptedWords: [String] = []
     private var pendingWords: [String] = []
     private var availableSuggestions: [String] = []
-
-    // MARK: - Initialization
+    private var previousPrediction: [String] = []    // MARK: - Initialization
 
     @MainActor init() {
 
@@ -153,6 +152,7 @@ nonisolated final class LiveRecognitionManager: ObservableObject, @unchecked Sen
         processingQueue.async {
             self.isProcessing = active
             self.invalidatePendingFrames()
+            if !active { DispatchQueue.main.async { self.hasHands = false } }
         }
     }
 
@@ -170,6 +170,7 @@ nonisolated final class LiveRecognitionManager: ObservableObject, @unchecked Sen
         earliestSample = ProcessInfo.processInfo.systemUptime
         samples.removeAll()
         pendingWords.removeAll()
+        previousPrediction.removeAll()
         availableSuggestions.removeAll()
         publishSentence()
     }
@@ -267,7 +268,8 @@ nonisolated final class LiveRecognitionManager: ObservableObject, @unchecked Sen
             return
         }
 
-        let snapshot = samples
+        // Body position is normalized from the first frame, so it must contain a body.
+        let snapshot = Array(samples.drop { !$0.frame.hasBody })
         let currentGeneration = generation
 
         let now = ProcessInfo.processInfo.systemUptime
@@ -309,7 +311,9 @@ nonisolated final class LiveRecognitionManager: ObservableObject, @unchecked Sen
 
         guard recentHasHands && recentHasBody else {
 
-            samples.removeAll()
+            // Keep capturing: retain the last second so the start of the next
+            // sign is included, and drop older frames from the previous sign.
+            samples.removeAll { $0.timestamp < last.timestamp - 1 }
 
             publishStatus("Waiting for hands...")
 
@@ -363,13 +367,15 @@ nonisolated final class LiveRecognitionManager: ObservableObject, @unchecked Sen
 
                     if currentGeneration == self.generation {
 
-                        if !words.isEmpty {
+                        let confirmed = words.filter { self.previousPrediction.contains($0) }
+                        self.previousPrediction = words
 
-                            self.pendingWords = words
+                        if !confirmed.isEmpty {
+                            self.pendingWords = confirmed
 
                             var recentSuggestions: [String] = []
 
-                            for word in words + self.availableSuggestions {
+                            for word in confirmed + self.availableSuggestions {
                                 if !recentSuggestions.contains(word) {
                                     recentSuggestions.append(word)
                                 }

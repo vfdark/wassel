@@ -160,6 +160,14 @@ nonisolated final class TranslationManager {
         )
     }
 
+    nonisolated(unsafe) static let shared = try? TranslationManager()
+
+    func display(_ words: [String]) -> String {
+        let result = translate(words: words)
+        if result.method != .ambiguous { return result.text }
+        return words.map { lexicon[$0]?.display ?? $0 }.joined(separator: " ")
+    }
+
     // MARK: - Translate Words
 
     func translate(words: [String]) -> TranslationResult {
@@ -387,7 +395,7 @@ nonisolated final class TranslationManager {
         // Display-only cleanup, NOT a translation. Context-dependent glosses
         // retain their original labels because the intended meaning is unknown.
         let readableGloss = tokens.map { token in
-            guard let entry = lexicon[token], !entry.contextual else {
+            guard let entry = lexicon[token] else {
                 return token
             }
             return entry.display

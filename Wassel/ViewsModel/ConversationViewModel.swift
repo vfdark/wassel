@@ -82,7 +82,7 @@ final class ConversationViewModel: ObservableObject {
         do {
             try speechService.toggleSpeech(for: request)
         } catch {
-            notice = "تعذّر تشغيل الصوت. حاولي مرة أخرى."
+            notice = "تعذّر تشغيل الصوت. يُرجى المحاولة مرة أخرى."
         }
     }
 
