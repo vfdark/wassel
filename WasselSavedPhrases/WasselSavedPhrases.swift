@@ -71,23 +71,23 @@ private struct SavedPhrasesEntryView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: family == .systemSmall ? 8 : 10) {
+        VStack(alignment: .leading, spacing: family == .systemSmall ? 6 : 7) {
             header
 
             if visiblePhrases.isEmpty {
                 emptyState
             } else {
-                VStack(spacing: family == .systemSmall ? 6 : 8) {
-                    ForEach(Array(visiblePhrases.enumerated()), id: \.element.id) { index, phrase in
-                        phraseRow(phrase, isHighlighted: index == 0)
+                VStack(spacing: family == .systemSmall ? 5 : 6) {
+                    ForEach(Array(visiblePhrases.enumerated()), id: \.element.id) { item in
+                        phraseRow(item.element, isHighlighted: item.offset == 0)
                     }
                 }
                 Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, family == .systemSmall ? 11 : 15)
-        .padding(.top, family == .systemSmall ? 12 : 8)
-        .padding(.bottom, 10)
+        .padding(.horizontal, family == .systemSmall ? 11 : 14)
+        .padding(.top, family == .systemSmall ? 12 : 9)
+        .padding(.bottom, 8)
         .environment(\.layoutDirection, .rightToLeft)
     }
 
@@ -96,8 +96,7 @@ private struct SavedPhrasesEntryView: View {
             Image(systemName: "bookmark.fill")
                 .font(.system(size: family == .systemSmall ? 13 : 15, weight: .semibold))
                 .foregroundStyle(WidgetPalette.maroon)
-                .frame(width: family == .systemSmall ? 26 : 30,
-                       height: family == .systemSmall ? 26 : 30)
+                .frame(width: 26, height: 26)
                 .background(WidgetPalette.maroon.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
 
             Text("المحفوظات")
@@ -142,7 +141,7 @@ private struct SavedPhrasesEntryView: View {
                     Image(systemName: "speaker.wave.2.fill")
                         .font(.system(size: family == .systemSmall ? 13 : 15, weight: .medium))
                         .foregroundStyle(WidgetPalette.maroon)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 30, height: 30)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -151,7 +150,7 @@ private struct SavedPhrasesEntryView: View {
         }
         .padding(.leading, family == .systemSmall ? 6 : 9)
         .padding(.trailing, family == .systemSmall ? 2 : 5)
-        .padding(.vertical, family == .systemSmall ? 3 : 5)
+        .padding(.vertical, 2)
         .background(
             isHighlighted ? WidgetPalette.highlight : WidgetPalette.card,
             in: RoundedRectangle(cornerRadius: 14)
@@ -165,7 +164,7 @@ private struct SavedPhrasesEntryView: View {
     private func phraseText(_ phrase: String) -> some View {
         Text(phrase)
             .font(family == .systemSmall ? .caption : .subheadline)
-            .foregroundStyle(.primary)
+            .foregroundStyle(Color.black)
             .lineLimit(1)
             .minimumScaleFactor(0.68)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -176,7 +175,7 @@ private struct SavedPhrasesEntryView: View {
         VStack(alignment: .leading, spacing: 5) {
             Text("ما فيه عبارات محفوظة")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.black)
             Text("احفظ عبارة لتظهر هنا")
                 .font(.caption)
                 .foregroundStyle(WidgetPalette.green)
@@ -207,6 +206,7 @@ struct WasselSavedPhrases: Widget {
         }
         .configurationDisplayName("المحفوظات")
         .description("وصول سريع إلى العبارات المحفوظة")
+        .contentMarginsDisabled()
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

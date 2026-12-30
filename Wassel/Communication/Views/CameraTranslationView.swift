@@ -7,6 +7,8 @@ struct CameraTranslationView: View {
     @StateObject private var viewModel: CameraTranslationViewModel
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     @State private var notice: String?
+    @State private var shouldSpeakOpenedPhrase = false
+    @Binding private var widgetURL: URL?
     private let phraseStore: PhraseStore
     @State private var phraseToSave: String?
     @State private var didSavePhrase = false
@@ -29,8 +31,13 @@ struct CameraTranslationView: View {
     }
 
     // Production starts empty. Preview and DEBUG builds can inject sample text.
-    init(initialText: String = "", phraseStore: PhraseStore) {
+    init(
+        initialText: String = "",
+        phraseStore: PhraseStore,
+        widgetURL: Binding<URL?> = .constant(nil)
+    ) {
         self.phraseStore = phraseStore
+        _widgetURL = widgetURL
         _viewModel = StateObject(wrappedValue:
             CameraTranslationViewModel(initialText: initialText)
         )
@@ -78,7 +85,14 @@ struct CameraTranslationView: View {
         }
         .savedFeedback(isShown: $showsSavedBanner)
         .onAppear {
+            if let widgetURL {
+                openWidgetPhrase(from: widgetURL)
+            }
             if canRunCamera { viewModel.activateCamera() }
+        }
+        .onChange(of: widgetURL) { _, url in
+            guard let url else { return }
+            openWidgetPhrase(from: url)
         }
         .onDisappear { viewModel.deactivateCamera() }
         .onChange(of: canRunCamera) { _, canRun in
@@ -95,10 +109,16 @@ struct CameraTranslationView: View {
         .onChange(of: viewModel.cameraActionError) { _, error in
             if let error { notice = error }
         }
-        .fullScreenCover(item: $destination) { destination in
+        .fullScreenCover(item: $destination, onDismiss: {
+            shouldSpeakOpenedPhrase = false
+        }) { destination in
             switch destination {
             case .conversation(let request):
-                ConversationView(request: request, phraseStore: phraseStore, onNewRequest: {
+                ConversationView(
+                    request: request,
+                    phraseStore: phraseStore,
+                    speakRequestOnAppear: shouldSpeakOpenedPhrase,
+                    onNewRequest: {
                     viewModel.beginNewRequest()
                 })
             case .savedPhrases:
@@ -126,6 +146,21 @@ struct CameraTranslationView: View {
         } message: {
             Text(notice ?? "")
         }
+    }
+
+    private func openWidgetPhrase(from url: URL) {
+        guard let phraseID = UUID(uuidString: url.lastPathComponent),
+              let phrase = phraseStore.phrases.first(where: { $0.id == phraseID }) else {
+            widgetURL = nil
+            return
+        }
+
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        shouldSpeakOpenedPhrase = components?.queryItems?.contains {
+            $0.name == "speak" && $0.value == "1"
+        } == true
+        destination = .conversation(phrase.text)
+        widgetURL = nil
     }
 
     private var requestText: Binding<String> {

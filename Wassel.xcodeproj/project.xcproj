@@ -20,12 +20,48 @@
     },
   ],
   "files": [
-    { "kind": "folder", "path": "Wassel", "target-membership": [ "Wassel" ] },
+    { "path": "WasselSavedPhrasesExtension.entitlements" },
     {
+      "kind": "folder",
+      "path": "Wassel",
+      "target-membership": [
+        "Wassel",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "Wassel",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    }, {
+      "kind": "folder",
+      "path": "WasselSavedPhrases",
+      "target-membership": [
+        "WasselSavedPhrasesExtension",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "WasselSavedPhrasesExtension",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    }, {
+      "kind": "group",
+      "name": "Frameworks",
+      "children": [
+        { "path": "/System/Library/Frameworks/WidgetKit.framework", "target-membership": [ "WasselSavedPhrasesExtension/frameworks" ] },
+        { "path": "/System/Library/Frameworks/SwiftUI.framework", "target-membership": [ "WasselSavedPhrasesExtension/frameworks" ] },
+      ],
+    }, {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/Wassel.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/WasselSavedPhrasesExtension.appex", "id": "7BA84E9D30E397A000D36F3A", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Wassel/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
@@ -35,10 +71,18 @@
       "id": "000000000000000100000000",
       "product": "Products/Wassel.app",
       "product-type": "application",
+      "dependencies": [
+        "WasselSavedPhrasesExtension",
+      ],
       "build-phases": [
         "compile-sources",
         "frameworks",
         "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
       ],
       "package-product-members": [
         {
@@ -49,6 +93,7 @@
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        "CODE_SIGN_ENTITLEMENTS": "Wassel/Wassel.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "97CG743R5B",
@@ -56,6 +101,7 @@
         "ENABLE_PREVIEWS": "YES",
         "ENABLE_USER_SELECTED_FILES": "readonly",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "Wassel/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "وصل",
         "INFOPLIST_KEY_NSCameraUsageDescription": "نستخدم الكاميرا لالتقاط إشاراتك وتحويلها إلى نص يساعدك على التواصل.",
         "INFOPLIST_KEY_NSMicrophoneUsageDescription": "نستخدم الميكروفون عند ضغطك على زر الإملاء لكتابة الرد بصوتك.",
@@ -88,6 +134,55 @@
         "SWIFT_VERSION": "5.0",
         "TARGETED_DEVICE_FAMILY": "1,2,7",
         "XROS_DEPLOYMENT_TARGET": "26.6",
+      },
+    }, {
+      "name": "WasselSavedPhrasesExtension",
+      "id": "7BA84E9C30E397A000D36F3A",
+      "product": "Products/WasselSavedPhrasesExtension.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME": "WidgetBackground",
+        "CODE_SIGN_ENTITLEMENTS": "WasselSavedPhrasesExtension.entitlements",
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "1",
+        "DEVELOPMENT_TEAM": "97CG743R5B",
+        "ENABLE_APP_SANDBOX": "YES",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "WasselSavedPhrases/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "WasselSavedPhrases",
+        "INFOPLIST_KEY_NSHumanReadableCopyright": "",
+        "IPHONEOS_DEPLOYMENT_TARGET": "26.6",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": [
+          "$(inherited)",
+          "@executable_path/../Frameworks",
+          "@executable_path/../../../../Frameworks",
+        ],
+        "MACOSX_DEPLOYMENT_TARGET": "27.0",
+        "MARKETING_VERSION": "1.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.shahadalsomali.Wassel.SavedPhrasesWidget",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "REGISTER_APP_GROUPS": "YES",
+        "SDKROOT": "auto",
+        "SKIP_INSTALL": "YES",
+        "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
+        "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator macosx xros xrsimulator",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "5.0",
+        "TARGETED_DEVICE_FAMILY": "1,2,7",
+        "XROS_DEPLOYMENT_TARGET": "27.3",
       },
     },
   ],
@@ -162,5 +257,5 @@
     "XROS_DEPLOYMENT_TARGET": "27.2",
   },
   "last-upgrade": "27.0",
-  "last-swift-update": "27.0",
+  "last-swift-update": "27.3",
 }

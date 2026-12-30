@@ -11,10 +11,12 @@ final class PhraseStore {
     private static let logger = Logger(subsystem: "com.wassel.app", category: "SavedPhrases")
 
     @ObservationIgnored private var container: ModelContainer?
+    private let sharesWidgetSnapshot: Bool
     private(set) var phrases: [Phrase] = []
     private(set) var isReadOnly = false
 
     init(defaults: UserDefaults = .standard, storeURL: URL? = nil, inMemory: Bool = false) {
+        sharesWidgetSnapshot = !inMemory
         let schema = Schema([StoredPhrase.self, PhraseMigration.self])
         let configuration: ModelConfiguration
         if let storeURL {
@@ -36,6 +38,9 @@ final class PhraseStore {
             }
             phrases = try fetchRecords(in: context).map(\.phrase)
             self.container = container
+            if sharesWidgetSnapshot {
+                SavedPhrasesWidgetSnapshot.publish(phrases)
+            }
         } catch {
             Self.logger.error("Could not open saved phrases: \(error.localizedDescription, privacy: .private)")
             isReadOnly = true
@@ -127,6 +132,9 @@ final class PhraseStore {
         do {
             if context.hasChanges { try context.save() }
             phrases = updated.map(\.phrase)
+            if sharesWidgetSnapshot {
+                SavedPhrasesWidgetSnapshot.publish(phrases)
+            }
         } catch {
             context.rollback()
             Self.logger.error("Could not update saved phrases: \(error.localizedDescription, privacy: .private)")

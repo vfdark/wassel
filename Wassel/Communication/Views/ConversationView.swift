@@ -9,21 +9,25 @@ struct ConversationView: View {
 
     private let onNewRequest: () -> Void
     private let phraseStore: PhraseStore
+    private let speakRequestOnAppear: Bool
     @State private var showsSaveSheet = false
     @State private var didSavePhrase = false
     @State private var showsSavedBanner = false
+    @State private var didSpeakRequestOnAppear = false
     @State private var sentCount = 0
 
     init(
         request: String,
         initialReply: String? = nil,
         phraseStore: PhraseStore,
+        speakRequestOnAppear: Bool = false,
         onNewRequest: @escaping () -> Void = {}
     ) {
         _viewModel = StateObject(wrappedValue: ConversationViewModel(
             request: request, initialReply: initialReply
         ))
         self.phraseStore = phraseStore
+        self.speakRequestOnAppear = speakRequestOnAppear
         self.onNewRequest = onNewRequest
     }
 
@@ -90,6 +94,11 @@ struct ConversationView: View {
                 Spacer()
                 Button("تم") { replyIsFocused = false }
             }
+        }
+        .onAppear {
+            guard speakRequestOnAppear, !didSpeakRequestOnAppear else { return }
+            didSpeakRequestOnAppear = true
+            viewModel.toggleRequestSpeech()
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in
             viewModel.cancelDictation()
