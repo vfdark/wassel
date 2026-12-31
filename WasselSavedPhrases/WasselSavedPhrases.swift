@@ -23,7 +23,7 @@ private struct SavedPhrasesEntry: TimelineEntry {
 }
 
 private struct SavedPhrasesProvider: TimelineProvider {
-    private let appGroupIdentifier = "group.com.shahadalsomali.Wassel"
+    private let appGroupIdentifier = "group.com.shahadalsomali.Wassel.savedphrases"
     private let phrasesKey = "savedPhrasesForWidget"
 
     func placeholder(in context: Context) -> SavedPhrasesEntry {

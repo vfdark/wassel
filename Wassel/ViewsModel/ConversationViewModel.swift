@@ -24,6 +24,9 @@ final class ConversationViewModel: ObservableObject {
         speechService.onSpeakingChange = { [weak self] speaking in
             self?.isSpeaking = speaking
         }
+        speechService.onPlaybackError = { [weak self] in
+            self?.notice = "تعذّر تشغيل الصوت. يُرجى المحاولة مرة أخرى."
+        }
     }
 
     var showsReplyEditor: Bool {

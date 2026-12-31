@@ -8,7 +8,7 @@ struct SavedPhraseWidgetItem: Codable {
 }
 
 enum SavedPhrasesWidgetSnapshot {
-    static let appGroupIdentifier = "group.com.shahadalsomali.Wassel"
+    static let appGroupIdentifier = "group.com.shahadalsomali.Wassel.savedphrases"
     static let phrasesKey = "savedPhrasesForWidget"
     static let widgetKind = "WasselSavedPhrases"
 

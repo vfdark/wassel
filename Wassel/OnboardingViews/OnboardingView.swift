@@ -5,6 +5,10 @@ struct OnboardingView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var currentPage: Int? = 0
+    private let introductionPageCount = 2
+
+    private var pageCount: Int { introductionPageCount + OnboardingWalkthrough.allCases.count }
+    private var isLastPage: Bool { currentPage == pageCount - 1 }
 
     var body: some View {
         ZStack {
@@ -47,6 +51,13 @@ struct OnboardingView: View {
                         )
                         .containerRelativeFrame(.horizontal)
                         .id(1)
+
+                        ForEach(OnboardingWalkthrough.allCases, id: \.self) { demo in
+                            let page = introductionPageCount + demo.rawValue
+                            OnboardingWalkthroughPage(demo: demo, isActive: currentPage == page)
+                                .containerRelativeFrame(.horizontal)
+                                .id(page)
+                        }
                     }
                     .scrollTargetLayout()
                 }
@@ -58,29 +69,26 @@ struct OnboardingView: View {
                 ZStack {
                     // Page Dots
                     HStack(spacing: 10) {
-                        Circle()
-                            .fill(currentPage == 0 ? Color.primary : Color.gray.opacity(0.4))
-                            .frame(width: 8, height: 8)
-
-                        Circle()
-                            .fill(currentPage == 1 ? Color.primary : Color.gray.opacity(0.4))
-                            .frame(width: 8, height: 8)
+                        ForEach(0..<pageCount, id: \.self) { page in
+                            Circle()
+                                .fill(currentPage == page ? Color.primary : Color.gray.opacity(0.4))
+                                .frame(width: 8, height: 8)
+                        }
                     }
 
                     .accessibilityHidden(true)
 
                     // Next Button
                     Button {
-                        if currentPage == 0 {
-                            // Animation Style
-                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.5)) {
-                                currentPage = 1
-                            }
-                        } else if currentPage == 1 {
+                        if isLastPage {
                             onComplete()
+                        } else if let currentPage {
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.5)) {
+                                self.currentPage = currentPage + 1
+                            }
                         }
                     } label: {
-                        if currentPage == 0 {
+                        if !isLastPage {
                             Image(systemName: "chevron.forward")
                                 .font(.system(size: 22, weight: .semibold))
                                 .foregroundStyle(.white)
@@ -96,7 +104,7 @@ struct OnboardingView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(currentPage == 0 ? "التالي" : "البدء")
+                    .accessibilityLabel(isLastPage ? "البدء" : "التالي")
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .padding(.horizontal, 32)
