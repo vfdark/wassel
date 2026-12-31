@@ -59,7 +59,7 @@ struct CameraTranslationView: View {
 
             VStack(spacing: 0) {
                 topControls
-                Spacer(minLength: 20)
+                signingGuide
                 statusArea
                     .padding(.bottom, 18)
                 if showsPanel {
@@ -193,6 +193,30 @@ struct CameraTranslationView: View {
         #endif
     }
 
+    // Shows where to sign: white while waiting, green once hands are visible.
+    private var signingGuide: some View {
+        let isVisible = viewModel.cameraStatus == .running
+            && !viewModel.isSwitchingCamera
+            && viewModel.recognitionIsReady
+            && viewModel.predictedSigns.isEmpty
+
+        return Color.clear
+            .frame(maxWidth: .infinity, minHeight: 20, maxHeight: .infinity)
+            .overlay {
+                SignFrame()
+                    .stroke(
+                        viewModel.handsInView ? Color.green : Color.white,
+                        style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
+                    )
+                    .shadow(color: .black.opacity(0.35), radius: 3)
+                    .padding(.vertical, 16)
+                    .opacity(isVisible ? 1 : 0)
+            }
+            .layoutPriority(-1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
     private var topControls: some View {
         HStack {
             roundButton("camera.rotate", label: "تبديل الكاميرا") {
@@ -296,7 +320,7 @@ struct CameraTranslationView: View {
                     recognitionHint(
                         hasCapture || !viewModel.recognizedText.isEmpty
                             ? "يُرجى إظهار اليدين بوضوح أمام الكاميرا"
-                            : "بانتظار الإشارة… يُرجى أداء الإشارة أمام الكاميرا",
+                            : "يُرجى أداء الإشارة داخل الإطار",
                         icon: "hand.raised"
                     )
                 }
@@ -434,6 +458,28 @@ struct CameraTranslationView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+// Four rounded corners, like a camera viewfinder.
+private struct SignFrame: Shape {
+    func path(in rect: CGRect) -> Path {
+        let r = min(28, rect.width / 4, rect.height / 4)
+        let arm = min(24, rect.width / 4, rect.height / 4)
+        let corners: [(CGPoint, CGFloat, CGFloat)] = [
+            (CGPoint(x: rect.minX, y: rect.minY), 1, 1),
+            (CGPoint(x: rect.maxX, y: rect.minY), -1, 1),
+            (CGPoint(x: rect.minX, y: rect.maxY), 1, -1),
+            (CGPoint(x: rect.maxX, y: rect.maxY), -1, -1)
+        ]
+        var path = Path()
+        for (corner, dx, dy) in corners {
+            path.move(to: CGPoint(x: corner.x, y: corner.y + dy * (r + arm)))
+            path.addLine(to: CGPoint(x: corner.x, y: corner.y + dy * r))
+            path.addQuadCurve(to: CGPoint(x: corner.x + dx * r, y: corner.y), control: corner)
+            path.addLine(to: CGPoint(x: corner.x + dx * (r + arm), y: corner.y))
+        }
+        return path
     }
 }
 
