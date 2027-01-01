@@ -14,11 +14,11 @@ struct CameraTranslationView: View {
     @State private var didSavePhrase = false
     @State private var showsSavedBanner = false
     @State private var destination: Destination?
+    @State private var showsSavedPhrases = false
     @State private var hasCapture = false
 
     private enum Destination: Identifiable, Hashable {
         case conversation(String)
-        case savedPhrases
 
         var id: Self { self }
     }
@@ -32,8 +32,11 @@ struct CameraTranslationView: View {
         #endif
     }
 
+    @AppStorage("didDismissCameraGuide") private var didDismissCameraGuide = false
+
     private var canRunCamera: Bool {
-        !isCanvasPreview && destination == nil && phraseToSave == nil && scenePhase == .active
+        didDismissCameraGuide && !isCanvasPreview && !showsSavedPhrases
+            && destination == nil && phraseToSave == nil && scenePhase == .active
     }
 
     private var isCanvasPreview: Bool {
@@ -54,6 +57,16 @@ struct CameraTranslationView: View {
     }
 
     var body: some View {
+        NavigationStack {
+            cameraScreen
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(isPresented: $showsSavedPhrases) {
+                    SavedPhrasesView(store: phraseStore, onNewRequest: viewModel.beginNewRequest)
+                }
+        }
+    }
+
+    private var cameraScreen: some View {
         ZStack {
             cameraBackground
 
@@ -106,6 +119,33 @@ struct CameraTranslationView: View {
             if text.isEmpty { hasCapture = false }
         }
         .savedFeedback(isShown: $showsSavedBanner)
+        .allowsHitTesting(didDismissCameraGuide)
+        .accessibilityHidden(!didDismissCameraGuide)
+        .overlay {
+            if !didDismissCameraGuide && destination == nil && widgetURL == nil {
+                FirstUsePopup(dismissed: $didDismissCameraGuide) {
+                    VStack(spacing: 10) {
+                        ZStack {
+                            GuideHighlight()
+                            SignFrame().stroke(style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                .frame(width: 132, height: 94)
+                            Image(systemName: "hand.raised")
+                                .font(.system(size: 58, weight: .medium))
+                        }
+                        .frame(width: 210, height: 108)
+                        .accessibilityHidden(true)
+                        Text("خلّ يدك داخل الإطار").font(.title3.bold())
+                        Text("ثبّت الجوال أمامك وابدأ بالإشارة. لما يصير الإطار أخضر، تكون يدك واضحة للكاميرا.")
+                            .font(.body).foregroundStyle(Color.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(Theme.accent)
+                    .multilineTextAlignment(.center)
+                    .padding(.vertical, 16)
+                }
+                .transition(.opacity)
+            }
+        }
         .onAppear {
             if let widgetURL {
                 openWidgetPhrase(from: widgetURL)
@@ -121,7 +161,7 @@ struct CameraTranslationView: View {
             // Permission alerts temporarily make the scene inactive.
             if canRun {
                 viewModel.activateCamera()
-            } else if scenePhase == .background || destination != nil || phraseToSave != nil {
+            } else if scenePhase == .background || showsSavedPhrases || destination != nil || phraseToSave != nil {
                 viewModel.deactivateCamera()
             }
         }
@@ -143,8 +183,6 @@ struct CameraTranslationView: View {
                     onNewRequest: {
                     viewModel.beginNewRequest()
                 })
-            case .savedPhrases:
-                SavedPhrasesView(store: phraseStore, onNewRequest: viewModel.beginNewRequest)
             }
         }
         .sheet(isPresented: Binding(
@@ -227,7 +265,7 @@ struct CameraTranslationView: View {
             .disabled(viewModel.cameraStatus != .running || viewModel.isSwitchingCamera)
             Spacer()
             roundButton("bookmark", label: "فتح المحفوظات") {
-                destination = .savedPhrases
+                showsSavedPhrases = true
             }
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -455,6 +493,7 @@ struct CameraTranslationView: View {
                     interactive: true
                 )
                 .shadow(color: .black.opacity(0.16), radius: 4, x: 0, y: 2)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

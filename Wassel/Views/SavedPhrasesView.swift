@@ -28,6 +28,16 @@ struct SavedPhrasesView: View {
             }
             if vm.isEmpty { emptyState } else { content }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Link(destination: URL(string: "https://abiding-crafter-ec8.notion.site/448655c6cd2c81818a9ff9a390e8e9d1")!) {
+                Text("سياسة الخصوصية")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Theme.maroon)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .background(Theme.background)
+        }
         .background(Theme.background.ignoresSafeArea())
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)

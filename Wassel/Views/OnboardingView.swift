@@ -47,6 +47,15 @@ struct OnboardingView: View {
                         )
                         .containerRelativeFrame(.horizontal)
                         .id(1)
+
+                        OnboardingPage(
+                            image: "Widget",
+                            title: "محفوظاتك بلمسة",
+                            text: "أضف أداة «وصل» لشاشتك الرئيسية عشان توصل لطلباتك أسرع. اضغط على الطلب لعرضه أو على السماعة لنطقه.",
+                            isActive: currentPage == 2
+                        )
+                        .containerRelativeFrame(.horizontal)
+                        .id(2)
                     }
                     .scrollTargetLayout()
                 }
@@ -58,29 +67,27 @@ struct OnboardingView: View {
                 ZStack {
                     // Page Dots
                     HStack(spacing: 10) {
-                        Circle()
-                            .fill(currentPage == 0 ? Color.primary : Color.gray.opacity(0.4))
-                            .frame(width: 8, height: 8)
-
-                        Circle()
-                            .fill(currentPage == 1 ? Color.primary : Color.gray.opacity(0.4))
-                            .frame(width: 8, height: 8)
+                        ForEach(0..<3) { index in
+                            Circle()
+                                .fill(currentPage == index ? Color.primary : Color.gray.opacity(0.4))
+                                .frame(width: 8, height: 8)
+                        }
                     }
 
                     .accessibilityHidden(true)
 
                     // Next Button
                     Button {
-                        if currentPage == 0 {
+                        if currentPage != 2 {
                             // Animation Style
                             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.5)) {
-                                currentPage = 1
+                                currentPage = (currentPage ?? 0) + 1
                             }
-                        } else if currentPage == 1 {
+                        } else {
                             onComplete()
                         }
                     } label: {
-                        if currentPage == 0 {
+                        if currentPage != 2 {
                             Image(systemName: "chevron.forward")
                                 .font(.system(size: 22, weight: .semibold))
                                 .foregroundStyle(.white)
@@ -96,7 +103,7 @@ struct OnboardingView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(currentPage == 0 ? "التالي" : "البدء")
+                    .accessibilityLabel(currentPage != 2 ? "التالي" : "البدء")
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .padding(.horizontal, 32)
@@ -112,6 +119,7 @@ struct OnboardingPage: View {
     let image: String
     let title: String
     let text: String
+    var isActive = true
 
     var body: some View {
         ScrollView {
@@ -123,6 +131,10 @@ struct OnboardingPage: View {
                         .padding(.vertical, 20)
                 case "Bitmap2":
                     SaveAnimationView()
+                        .accessibilityHidden(true)
+                        .padding(.vertical, 20)
+                case "Widget":
+                    WidgetAnimationView(isActive: isActive)
                         .accessibilityHidden(true)
                         .padding(.vertical, 20)
                 default:
